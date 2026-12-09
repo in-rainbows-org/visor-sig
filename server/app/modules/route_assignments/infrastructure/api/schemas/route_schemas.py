@@ -19,7 +19,7 @@ class CalculateRouteRequest(BaseModel):
     start_longitude: float = Field(description="Longitud del punto de salida de la brigada")
     optimize_waypoint_order: bool = Field(
         default=True,
-        description="Si es true, OSRM optimiza el orden de visita más eficiente (TSP)",
+        description="Si es true, optimiza el orden de visita más eficiente (TSP) mediante Stadia Maps / Valhalla",
     )
     waypoints: list[WaypointInputRequest] = Field(
         min_length=1,

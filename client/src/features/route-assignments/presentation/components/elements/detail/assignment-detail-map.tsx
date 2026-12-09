@@ -21,6 +21,10 @@ import { cn } from "@/lib/utils";
 import { routeAssignmentRepository } from "@/features/route-assignments/infrastructure/repositories/route-assignment.repository-impl";
 import { RouteCreationZoomControls } from "../create/route-creation-zoom-controls";
 import {
+  getRouteMapTileConfig,
+  type RouteMapTileStyle,
+} from "../map-tiles.config";
+import {
   getDetailStartingPinIcon,
   getDetailStopPinIcon,
   getTechnicianVehicleIcon,
@@ -311,6 +315,7 @@ export type AssignmentDetailMapProps = {
   technicianLocation?: TechnicianLocation | null;
   isStartingPointSelected?: boolean;
   hideZoomControls?: boolean;
+  tileStyle?: RouteMapTileStyle;
   onSelectStop?: (stop: AssignmentStopDetail) => void;
   onSelectStartingPoint?: () => void;
   className?: string;
@@ -326,6 +331,7 @@ export function AssignmentDetailMap({
   technicianLocation,
   isStartingPointSelected = false,
   hideZoomControls = false,
+  tileStyle = "osm",
   onSelectStop,
   onSelectStartingPoint,
   className = "w-full h-full",
@@ -535,6 +541,8 @@ export function AssignmentDetailMap({
     return SANTA_CRUZ_DEFAULT_CENTER;
   }, [startLatitude, startLongitude, stops]);
 
+  const tileConfig = useMemo(() => getRouteMapTileConfig(tileStyle), [tileStyle]);
+
   return (
     <div className={`relative w-full h-full overflow-hidden ${className}`}>
       <MapContainer
@@ -547,12 +555,12 @@ export function AssignmentDetailMap({
         zoomSnap={0.25}
         zoomDelta={0.25}
       >
-        {/* Capa Base Oficial: OpenStreetMap (idéntico a route-creation-map) */}
+        {/* Capa Base del Mapa (OSM por defecto o Stadia OSM Bright en vista del técnico) */}
         <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          maxZoom={19}
-          subdomains={["a", "b", "c"]}
-          attribution="&copy; OpenStreetMap contributors"
+          url={tileConfig.url}
+          maxZoom={tileConfig.maxZoom}
+          {...(tileConfig.subdomains ? { subdomains: tileConfig.subdomains } : {})}
+          attribution={tileConfig.attribution}
         />
 
         <MapController

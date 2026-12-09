@@ -52,6 +52,17 @@ class ConsultationReader(ABC):
     ) -> list[CodigoFijoAssignmentCandidateDTO]:
         """Búsqueda especializada de códigos fijos con coordenadas y titular para asignación de rutas."""
 
+    @abstractmethod
+    def search_codigos_fijos_by_area(
+        self,
+        center_latitude: float,
+        center_longitude: float,
+        radius_meters: float,
+        limit: int,
+        service_type: str | None = None,
+    ) -> list[CodigoFijoAssignmentCandidateDTO]:
+        """Búsqueda espacial de códigos fijos elegibles dentro de una circunferencia geográfica."""
+
 
     @abstractmethod
     def search_lotes(

@@ -1,23 +1,18 @@
 "use client";
 
-import React, { useMemo, useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { Spinner } from "@/components/ui/spinner";
-import { appToast } from "@/features/shared/presentation/components/notifications/toast";
-import { RouteCreationSearchBar } from "../elements/create/route-creation-search-bar";
 import { RouteCreationWizardCard } from "../elements/create/route-creation-wizard-card";
 import {
   RouteCreationMobileTrigger,
   RouteCreationMobileWizard,
-  RouteCreationMobileHeader,
-  RouteCreationMobileResultsSheet,
 } from "../elements/create/mobile";
 import {
   RouteCreationWizardProvider,
   useRouteCreationWizard,
 } from "@/features/route-assignments/presentation/state/route-creation-wizard-store";
 import { RouteWizardStep } from "@/features/route-assignments/domain/entities/route-wizard.entity";
-import { useRouteCreationSearch } from "../../hooks/use-route-creation-search";
 
 // Carga dinámica exclusiva en cliente para Leaflet (evitar errores de window / SSR)
 const RouteCreationMapDynamic = dynamic(
@@ -38,49 +33,14 @@ const RouteCreationMapDynamic = dynamic(
 function RouteCreationInner() {
   const {
     currentStep,
-    isSearchVisible,
     cartStops,
     startingPoint,
-    serviceType,
+    areaCenter,
     calculationState,
-    addStop,
   } = useRouteCreationWizard();
   const [isWizardSheetOpen, setIsWizardSheetOpen] = useState(false);
 
-  // IDs de códigos fijos ya agregados para excluirlos en las búsquedas
-  const excludedIds = useMemo(
-    () => cartStops.map((stop) => stop.fixedCodeId),
-    [cartStops]
-  );
-
-  const {
-    query,
-    setQuery,
-    candidates,
-    isSearching,
-    selectedCandidate,
-    isDropdownExpanded,
-    setIsDropdownExpanded,
-    isMobileSheetOpen,
-    setIsMobileSheetOpen,
-    executeSearch,
-    handleSelectCandidate,
-    handleAddCandidate,
-    handleClear,
-  } = useRouteCreationSearch({
-    excludedIds,
-    serviceType,
-    onAddCandidate: (candidate) => {
-      addStop(candidate);
-      appToast.success(
-        "Vivienda agregada a la ruta",
-        `Código fijo #${candidate.fixedCode}${candidate.name ? ` (${candidate.name})` : ""}`
-      );
-    },
-  });
-
-  // Auto-apertura con delay de 2 segundos del bottom sheet móvil al fijar el punto de partida en el mapa (Paso 4)
-  // Permite que el usuario observe el marcador/símbolo en el mapa antes de desplegar automáticamente el asistente.
+  // Auto-apertura con delay de 2 segundos del bottom sheet móvil al fijar el punto de partida (Paso 4)
   // Exclusivo para móviles y tablets (< 1024px); en escritorio NUNCA se abre el bottom sheet.
   const prevStartingPointRef = useRef(startingPoint);
   useEffect(() => {
@@ -108,11 +68,39 @@ function RouteCreationInner() {
     };
   }, [currentStep, startingPoint]);
 
-  // Auto-cierre del bottom sheet en móviles y tablets al completar el cálculo de rutas (Paso 5)
-  // Permite que el usuario aprecie el trazado de la ruta renderizada en el mapa sin obstrucciones.
-  // Exclusivo para móviles y tablets (< 1024px); en escritorio no interfiere.
+  // Auto-apertura con delay de 1.5 segundos del bottom sheet móvil al marcar el centro del área (Paso 5)
+  // Permite apreciar el marcador central y la circunferencia en el mapa antes de ajustar el slider.
+  const prevAreaCenterRef = useRef(areaCenter);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    if (
+      currentStep === RouteWizardStep.AREA_SELECTION &&
+      areaCenter &&
+      areaCenter !== prevAreaCenterRef.current
+    ) {
+      const isMobileOrTablet =
+        typeof window !== "undefined" && window.innerWidth < 1024;
+      if (isMobileOrTablet) {
+        timer = setTimeout(() => {
+          setIsWizardSheetOpen(true);
+        }, 1500);
+      }
+    }
+    prevAreaCenterRef.current = areaCenter;
+
+    return () => {
+      if (timer) {
+        clearTimeout(timer);
+      }
+    };
+  }, [currentStep, areaCenter]);
+
+  // Auto-cierre del bottom sheet en móviles y tablets al completar el cálculo de rutas (Paso 6)
+  // Permite apreciar el trazado de las rutas en el mapa sin obstrucciones.
   const prevCalculationStateRef = useRef(calculationState);
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
     if (
       prevCalculationStateRef.current === "calculating" &&
       calculationState === "calculated"
@@ -120,10 +108,17 @@ function RouteCreationInner() {
       const isMobileOrTablet =
         typeof window !== "undefined" && window.innerWidth < 1024;
       if (isMobileOrTablet) {
-        setIsWizardSheetOpen(false);
+        timer = setTimeout(() => {
+          setIsWizardSheetOpen(false);
+        }, 0);
       }
     }
     prevCalculationStateRef.current = calculationState;
+    return () => {
+      if (timer) {
+        clearTimeout(timer);
+      }
+    };
   }, [calculationState]);
 
   // Escuchar eventos de solicitud de minimizado desde el interior de los pasos
@@ -134,16 +129,7 @@ function RouteCreationInner() {
   }, []);
 
   const handleOpenWizard = () => {
-    setIsMobileSheetOpen(false);
     setIsWizardSheetOpen(true);
-  };
-
-  const handleMobileSearch = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    await executeSearch(query);
-    // Coordinación mutua: minimizar el wizard al abrir los resultados de búsqueda
-    setIsWizardSheetOpen(false);
-    setIsMobileSheetOpen(true);
   };
 
   return (
@@ -164,54 +150,9 @@ function RouteCreationInner() {
         onOpenChange={setIsWizardSheetOpen}
       />
 
-      {/* 3. Búsqueda y Resultados (Activo exclusivamente en el Paso 3: Paradas) */}
-      {isSearchVisible && (
-        <>
-          {/* Barra de búsqueda desktop superior derecha */}
-          <RouteCreationSearchBar
-            query={query}
-            onQueryChange={setQuery}
-            onSearch={executeSearch}
-            onClear={handleClear}
-            candidates={candidates}
-            isSearching={isSearching}
-            isExpanded={isDropdownExpanded}
-            onToggleExpand={setIsDropdownExpanded}
-            onSelectCandidate={handleSelectCandidate}
-            onAddCandidate={handleAddCandidate}
-            addedCandidates={[]}
-            className="hidden lg:flex pointer-events-auto animate-in fade-in-0 slide-in-from-top-2 duration-300"
-          />
-
-          {/* Cabecera móvil superior integrada con degradado azul */}
-          <RouteCreationMobileHeader
-            query={query}
-            onQueryChange={setQuery}
-            onSearch={handleMobileSearch}
-            onClear={handleClear}
-            isSearching={isSearching}
-            candidatesCount={candidates.length}
-          />
-
-          {/* Bottom Sheet modal de resultados de búsqueda móvil */}
-          <RouteCreationMobileResultsSheet
-            isOpen={isMobileSheetOpen}
-            onOpenChange={setIsMobileSheetOpen}
-            candidates={candidates}
-            isSearching={isSearching}
-            onSelectCandidate={handleSelectCandidate}
-            onAddCandidate={handleAddCandidate}
-            addedCandidateIds={excludedIds}
-          />
-        </>
-      )}
-
-      {/* 3. Mapa Cartográfico a Pantalla Completa (Santa Cruz de la Sierra) */}
+      {/* 3. Mapa Cartográfico a Pantalla Completa */}
       <div className="absolute inset-0 w-full h-full z-0">
-        <RouteCreationMapDynamic
-          selectedCandidate={selectedCandidate}
-          onSelectCandidate={handleSelectCandidate}
-        />
+        <RouteCreationMapDynamic />
       </div>
     </div>
   );

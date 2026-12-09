@@ -1,7 +1,13 @@
 import type { FixedCodeCandidate } from "../../domain/entities/fixed-code-candidate.entity";
 import {
+  AREA_RADIUS_DEFAULT_METERS,
+  AREA_RADIUS_MAX_METERS,
+  AREA_RADIUS_MIN_METERS,
+  AREA_STOPS_DEFAULT,
+  AREA_STOPS_MAX,
+  AREA_STOPS_MIN,
   CalculatedRoute,
-  RouteCalculationState,
+  RouteAreaCenter,
   RouteCartStop,
   RouteCreationWizardState,
   RouteServiceType,
@@ -16,6 +22,12 @@ export type RouteWizardAction =
   | { type: "SET_SCHEDULED_DATE"; payload: string }
   | { type: "SELECT_SERVICE_TYPE"; payload: RouteServiceType }
   | { type: "SET_STARTING_POINT"; payload: RouteStartingPoint }
+  | { type: "SET_AREA_CENTER"; payload: RouteAreaCenter }
+  | { type: "SET_AREA_RADIUS"; payload: number }
+  | { type: "SET_AREA_MAX_STOPS"; payload: number }
+  | { type: "START_AREA_SEARCH" }
+  | { type: "SET_AREA_STOPS"; payload: FixedCodeCandidate[] }
+  | { type: "FAIL_AREA_SEARCH" }
   | { type: "ADD_STOP"; payload: FixedCodeCandidate }
   | { type: "REMOVE_STOP"; payload: { id: string } }
   | { type: "REORDER_STOPS"; payload: RouteCartStop[] }
@@ -44,6 +56,11 @@ export const initialWizardState: RouteCreationWizardState = {
   scheduledDate: getTodayDateString(),
   serviceType: null,
   startingPoint: null,
+  areaCenter: null,
+  areaRadiusMeters: AREA_RADIUS_DEFAULT_METERS,
+  areaMaxStops: AREA_STOPS_DEFAULT,
+  areaSearchState: "idle",
+  areaSearchDirty: false,
   cartStops: [],
   calculationState: "idle",
   calculatedRoute: null,
@@ -90,33 +107,28 @@ export function routeCreationWizardReducer(
 
     case "SELECT_SERVICE_TYPE": {
       const nextServiceType = action.payload;
-      const targetStatus = nextServiceType === "CUT" ? 3 : 1;
+      const serviceChanged =
+        state.serviceType !== null && state.serviceType !== nextServiceType;
 
-      // Depurar paradas incompatibles si ya existían en el carrito
-      const sanitizedStops = state.cartStops
-        .filter((stop) => {
-          if (nextServiceType === "CUT") {
-            return stop.status !== 3;
-          }
-          if (nextServiceType === "RECONNECTION") {
-            return stop.status !== 1;
-          }
-          return true;
-        })
-        .map((stop) => ({
-          ...stop,
+      if (serviceChanged) {
+        const hadResults =
+          state.areaSearchState === "searched" ||
+          state.cartStops.length > 0 ||
+          state.calculatedRoute !== null;
+        return {
+          ...state,
           serviceType: nextServiceType,
-          targetStatus,
-        }));
-
-      const stopsChanged = sanitizedStops.length !== state.cartStops.length;
+          cartStops: [],
+          calculationState: "idle",
+          calculatedRoute: null,
+          areaSearchState: "idle",
+          areaSearchDirty: hadResults || state.areaSearchDirty,
+        };
+      }
 
       return {
         ...state,
         serviceType: nextServiceType,
-        cartStops: reindexStops(sanitizedStops),
-        calculationState: stopsChanged ? "idle" : state.calculationState,
-        calculatedRoute: stopsChanged ? null : state.calculatedRoute,
       };
     }
 
@@ -129,9 +141,113 @@ export function routeCreationWizardReducer(
       };
     }
 
+    case "SET_AREA_CENTER": {
+      const hadResults =
+        state.areaSearchState === "searched" ||
+        state.cartStops.length > 0 ||
+        state.calculatedRoute !== null;
+      return {
+        ...state,
+        areaCenter: action.payload,
+        cartStops: [],
+        calculationState: "idle",
+        calculatedRoute: null,
+        areaSearchState: "idle",
+        areaSearchDirty: hadResults || state.areaSearchDirty,
+      };
+    }
+
+    case "SET_AREA_RADIUS": {
+      const nextRadius = Math.min(
+        AREA_RADIUS_MAX_METERS,
+        Math.max(AREA_RADIUS_MIN_METERS, Math.round(action.payload))
+      );
+      if (nextRadius === state.areaRadiusMeters) {
+        return state;
+      }
+
+      const hadResults =
+        state.areaSearchState === "searched" ||
+        state.cartStops.length > 0 ||
+        state.calculatedRoute !== null;
+
+      return {
+        ...state,
+        areaRadiusMeters: nextRadius,
+        cartStops: hadResults ? [] : state.cartStops,
+        calculationState: hadResults ? "idle" : state.calculationState,
+        calculatedRoute: hadResults ? null : state.calculatedRoute,
+        areaSearchState: hadResults ? "idle" : state.areaSearchState,
+        areaSearchDirty: hadResults || state.areaSearchDirty,
+      };
+    }
+
+    case "SET_AREA_MAX_STOPS": {
+      const nextMax = Math.min(
+        AREA_STOPS_MAX,
+        Math.max(AREA_STOPS_MIN, Math.round(action.payload))
+      );
+      if (nextMax === state.areaMaxStops) {
+        return state;
+      }
+
+      const hadResults =
+        state.areaSearchState === "searched" ||
+        state.cartStops.length > 0 ||
+        state.calculatedRoute !== null;
+
+      return {
+        ...state,
+        areaMaxStops: nextMax,
+        cartStops: hadResults ? [] : state.cartStops,
+        calculationState: hadResults ? "idle" : state.calculationState,
+        calculatedRoute: hadResults ? null : state.calculatedRoute,
+        areaSearchState: hadResults ? "idle" : state.areaSearchState,
+        areaSearchDirty: hadResults || state.areaSearchDirty,
+      };
+    }
+
+    case "START_AREA_SEARCH": {
+      return {
+        ...state,
+        areaSearchState: "searching",
+      };
+    }
+
+    case "SET_AREA_STOPS": {
+      const targetStatus = state.serviceType === "CUT" ? 3 : 1;
+      const mappedStops: RouteCartStop[] = action.payload.map((candidate, index) => ({
+        id: candidate.id,
+        fixedCodeId: candidate.id,
+        fixedCode: candidate.fixedCode,
+        name: candidate.name,
+        status: candidate.status,
+        serviceType: state.serviceType ?? undefined,
+        targetStatus,
+        latitude: candidate.latitude,
+        longitude: candidate.longitude,
+        orderIndex: index + 1,
+      }));
+
+      return {
+        ...state,
+        cartStops: mappedStops,
+        areaSearchState: "searched",
+        areaSearchDirty: false,
+        calculationState: "idle",
+        calculatedRoute: null,
+      };
+    }
+
+    case "FAIL_AREA_SEARCH": {
+      return {
+        ...state,
+        areaSearchState: "idle",
+      };
+    }
+
     case "ADD_STOP": {
       const candidate = action.payload;
-      // Prevenir duplicados si ya existe en el carrito
       if (state.cartStops.some((s) => s.fixedCodeId === candidate.id)) {
         return state;
       }
@@ -160,6 +276,9 @@ export function routeCreationWizardReducer(
     }
 
     case "REMOVE_STOP": {
+      if (state.calculationState === "calculated") {
+        return state;
+      }
       const filtered = state.cartStops.filter((s) => s.id !== action.payload.id);
       return {
         ...state,
@@ -190,7 +309,7 @@ export function routeCreationWizardReducer(
       const orderMap = new Map<string, number>();
       const geomMap = new Map<string, Record<string, unknown> | string | null>();
       route.orderedStops.forEach((s, idx) => {
-        orderMap.set(s.codigoFijoId, s.orderIndex ?? (idx + 1));
+        orderMap.set(s.codigoFijoId, s.orderIndex ?? idx + 1);
         geomMap.set(s.codigoFijoId, s.legGeometry ?? null);
       });
 

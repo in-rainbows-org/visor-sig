@@ -1,20 +1,24 @@
 import logging
 from uuid import UUID
 
-import httpx
 from sqlmodel import Session, select
 
+from app.core.config import settings
 from app.modules.layers.infrastructure.persistence.models.codigo_fijo_model import CodigoFijoModel
 from app.modules.route_assignments.application.dtos.assignment_detail_dto import (
     AssignmentDetailDTO,
     AssignmentStopDetailItemDTO,
 )
+from app.modules.route_assignments.application.dtos.route_dtos import (
+    RouteCalculationRequestDTO,
+    WaypointInputDTO,
+)
 from app.modules.route_assignments.application.ports.readers.assignment_detail_reader import (
     AssignmentDetailReader,
 )
 from app.modules.route_assignments.domain.value_objects.stop_status import StopStatus
-from app.modules.route_assignments.infrastructure.external.osrm_route_provider import (
-    encode_polyline,
+from app.modules.route_assignments.infrastructure.external.stadia_valhalla_route_provider import (
+    StadiaValhallaRouteProvider,
 )
 from app.modules.route_assignments.infrastructure.persistence.models.assignment_model import (
     AssignmentModel,
@@ -71,7 +75,7 @@ class SqlModelAssignmentDetailReader(AssignmentDetailReader):
         )
         stop_rows = self.session.exec(stops_stmt).all()
 
-        # Si alguna parada carece de route_geometry con coordenadas viales, autocalcular con OSRM
+        # Si alguna parada carece de route_geometry con coordenadas viales, autocalcular con Stadia Maps / Valhalla
         missing_geom = any(
             not stop.route_geometry or not stop.route_geometry.get("coordinates")
             for stop, *_ in stop_rows
@@ -129,49 +133,45 @@ class SqlModelAssignmentDetailReader(AssignmentDetailReader):
         assignment: AssignmentModel,
         stop_rows: list[tuple[AssignmentStopModel, int | None, str | None, float | None, float | None]],
     ) -> None:
+        if not settings.STADIA_MAPS_API_KEY:
+            return
+
         try:
-            coords = [f"{assignment.start_longitude},{assignment.start_latitude}"]
-            for _, _, _, lat, lon in stop_rows:
+            waypoints: list[WaypointInputDTO] = []
+            for stop, _, _, lat, lon in stop_rows:
                 if lat is not None and lon is not None:
-                    coords.append(f"{lon},{lat}")
+                    waypoints.append(
+                        WaypointInputDTO(
+                            codigo_fijo_id=stop.codigo_fijo_id,
+                            latitude=lat,
+                            longitude=lon,
+                        )
+                    )
                 else:
                     return
 
-            url = f"https://router.project-osrm.org/route/v1/driving/{';'.join(coords)}"
-            with httpx.Client(timeout=8.0) as client:
-                res = client.get(url, params={"overview": "full", "geometries": "geojson", "steps": "true"})
-            if res.status_code != 200:
-                return
+            provider = StadiaValhallaRouteProvider(
+                api_key=settings.STADIA_MAPS_API_KEY,
+                base_url=settings.STADIA_MAPS_BASE_URL,
+                costing=settings.STADIA_MAPS_COSTING,
+                timeout_seconds=min(settings.STADIA_MAPS_TIMEOUT_SECONDS, 8.0),
+            )
+            result = provider.calculate_route(
+                RouteCalculationRequestDTO(
+                    start_latitude=assignment.start_latitude,
+                    start_longitude=assignment.start_longitude,
+                    waypoints=tuple(waypoints),
+                    optimize_waypoint_order=False,
+                )
+            )
 
-            data = res.json()
-            if data.get("code") != "Ok" or not data.get("routes"):
-                return
-
-            legs = data["routes"][0].get("legs", [])
             for idx, (stop, _, _, _, _) in enumerate(stop_rows):
-                if idx < len(legs):
-                    leg = legs[idx]
-                    leg_dist = float(leg.get("distance", 0.0))
-                    leg_dur = int(float(leg.get("duration", 0.0)))
-                    leg_coords: list[list[float]] = []
-                    for step in leg.get("steps", []):
-                        step_coords = step.get("geometry", {}).get("coordinates", [])
-                        if step_coords:
-                            if not leg_coords:
-                                leg_coords.extend(step_coords)
-                            else:
-                                leg_coords.extend(
-                                    step_coords[1:] if step_coords[0] == leg_coords[-1] else step_coords
-                                )
-                    leg_encoded = encode_polyline(leg_coords) if leg_coords else ""
-                    stop.route_geometry = {
-                        "type": "LineString",
-                        "coordinates": leg_coords,
-                        "distance_meters": round(leg_dist, 2),
-                        "duration_seconds": leg_dur,
-                        "polyline": leg_encoded,
-                    }
-                    self.session.add(stop)
+                if idx < len(result.ordered_stops):
+                    leg_geometry = result.ordered_stops[idx].leg_geometry
+                    coords = leg_geometry.get("coordinates", []) if isinstance(leg_geometry, dict) else []
+                    if len(coords) >= 2:
+                        stop.route_geometry = leg_geometry
+                        self.session.add(stop)
             self.session.commit()
         except Exception as exc:
             logger.warning("No fue posible autocalcular las geometrías viales faltantes: %s", exc)

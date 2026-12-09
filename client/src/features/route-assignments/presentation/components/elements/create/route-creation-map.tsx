@@ -1,20 +1,26 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import {
+  Circle,
   MapContainer,
   TileLayer,
   Marker,
   Polyline,
   useMap,
-  useMapEvents,
+  useMapEvent,
 } from "react-leaflet";
 import type { FixedCodeCandidate } from "@/features/route-assignments/domain/entities/fixed-code-candidate.entity";
 import { RouteCreationZoomControls } from "./route-creation-zoom-controls";
+import { getRouteMapTileConfig } from "../map-tiles.config";
 import { useRouteCreationWizard } from "@/features/route-assignments/presentation/state/route-creation-wizard-store";
-import { RouteWizardStep, type RouteCartStop } from "@/features/route-assignments/domain/entities/route-wizard.entity";
+import {
+  RouteWizardStep,
+  type RouteAreaCenter,
+  type RouteCartStop,
+} from "@/features/route-assignments/domain/entities/route-wizard.entity";
 
 // Coordenadas por defecto en Santa Cruz de la Sierra, Bolivia
 export const SANTA_CRUZ_DEFAULT_CENTER: [number, number] = [-17.7833, -63.1821];
@@ -28,15 +34,36 @@ export type RouteCreationMapProps = {
   className?: string;
 };
 
+/**
+ * Calcula un bounding box aproximado alrededor de una circunferencia geográfica (en metros)
+ * para encuadrar suavemente el área en Leaflet.
+ */
+function buildCircleBounds(
+  center: RouteAreaCenter,
+  radiusMeters: number
+): L.LatLngBounds {
+  const latDelta = radiusMeters / 111_320;
+  const cosLat = Math.max(Math.cos((center.latitude * Math.PI) / 180), 1e-6);
+  const lonDelta = radiusMeters / (111_320 * cosLat);
+  return L.latLngBounds(
+    [center.latitude - latDelta, center.longitude - lonDelta],
+    [center.latitude + latDelta, center.longitude + lonDelta]
+  );
+}
+
 // Controlador interno de mapa para enfocar y proveer zoom
 function MapController({
   selectedCandidate,
-  lastAddedStop,
+  areaCenter,
+  areaRadiusMeters,
+  showSearchArea,
   calculatedCoordinates,
   onRegisterZoom,
 }: {
   selectedCandidate: FixedCodeCandidate | null | undefined;
-  lastAddedStop: RouteCartStop | null;
+  areaCenter: RouteAreaCenter | null;
+  areaRadiusMeters: number;
+  showSearchArea: boolean;
   calculatedCoordinates?: [number, number][];
   onRegisterZoom: (zoomIn: () => void, zoomOut: () => void) => void;
 }) {
@@ -60,7 +87,7 @@ function MapController({
     );
   }, [map, onRegisterZoom]);
 
-  // Enfocar suavemente a la parada seleccionada en el buscador
+  // Enfocar suavemente a una vivienda seleccionada si aplica
   useEffect(() => {
     if (!selectedCandidate) return;
     const { latitude, longitude } = selectedCandidate;
@@ -72,55 +99,113 @@ function MapController({
     });
   }, [selectedCandidate, map]);
 
-  // Enfocar dinámicamente a la última casa agregada al carrito
+  // Encuadrar el área circular cuando se posiciona el centro o cambia el radio
   useEffect(() => {
-    if (!lastAddedStop) return;
-    const { latitude, longitude } = lastAddedStop;
-    if (isNaN(latitude) || isNaN(longitude)) return;
+    if (!showSearchArea || !areaCenter) return;
 
-    map.flyTo([latitude, longitude], 17, {
-      animate: true,
-      duration: 0.8,
-    });
-  }, [lastAddedStop, map]);
+    const timer = window.setTimeout(() => {
+      const size = map.getSize();
+      if (!size || size.x <= 0 || size.y <= 0) return;
 
-  // Encuadrar la polilínea completa de la ruta calculada por OSRM
+      const bounds = buildCircleBounds(areaCenter, areaRadiusMeters);
+      const isDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
+
+      const leftPad = isDesktop
+        ? Math.min(520, Math.max(48, Math.round(size.x * 0.45)))
+        : 28;
+      const rightPad = isDesktop ? 56 : 28;
+      const topPad = isDesktop ? 72 : 44;
+      const bottomPad = isDesktop
+        ? 56
+        : Math.min(Math.round(size.y * 0.46), Math.max(96, Math.round(size.y * 0.32)));
+
+      map.fitBounds(bounds, {
+        paddingTopLeft: [leftPad, topPad],
+        paddingBottomRight: [rightPad, bottomPad],
+        animate: true,
+        maxZoom: 17,
+      });
+    }, 80);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [showSearchArea, areaCenter, areaRadiusMeters, map]);
+
+  // Encuadrar la polilínea completa de la ruta calculada
   useEffect(() => {
     if (!calculatedCoordinates || calculatedCoordinates.length < 2) return;
+    const isDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
     map.fitBounds(L.latLngBounds(calculatedCoordinates), {
-      padding: [48, 48],
+      paddingTopLeft: isDesktop ? [480, 64] : [48, 64],
+      paddingBottomRight: [48, 64],
       animate: true,
-      maxZoom: 16,
+      maxZoom: 17,
     });
   }, [calculatedCoordinates, map]);
 
   return null;
 }
 
-// Escucha de clics en el mapa para el Paso 2 (Punto de partida)
-function MapStartingPointPicker({
-  isActive,
+// Escucha de clics en el mapa para fijar el Punto de Partida (Paso 4) o Centro de Área (Paso 5)
+function MapClickPicker({
+  isStartingPointActive,
+  isAreaSelectionActive,
   onPickStartingPoint,
+  onPickAreaCenter,
 }: {
-  isActive: boolean;
+  isStartingPointActive: boolean;
+  isAreaSelectionActive: boolean;
   onPickStartingPoint: (coords: { latitude: number; longitude: number }) => void;
+  onPickAreaCenter: (coords: { latitude: number; longitude: number }) => void;
 }) {
-  useMapEvents({
-    click(e) {
-      if (!isActive) return;
-      onPickStartingPoint({
+  const latestRef = useRef({
+    isStartingPointActive,
+    isAreaSelectionActive,
+    onPickStartingPoint,
+    onPickAreaCenter,
+  });
+
+  useEffect(() => {
+    latestRef.current = {
+      isStartingPointActive,
+      isAreaSelectionActive,
+      onPickStartingPoint,
+      onPickAreaCenter,
+    };
+  }, [
+    isStartingPointActive,
+    isAreaSelectionActive,
+    onPickStartingPoint,
+    onPickAreaCenter,
+  ]);
+
+  const handleMapClick = useCallback((e: L.LeafletMouseEvent) => {
+    const {
+      isStartingPointActive: startingActive,
+      isAreaSelectionActive: areaActive,
+      onPickStartingPoint: pickStart,
+      onPickAreaCenter: pickArea,
+    } = latestRef.current;
+
+    if (startingActive) {
+      pickStart({
         latitude: e.latlng.lat,
         longitude: e.latlng.lng,
       });
-    },
-  });
+    } else if (areaActive) {
+      pickArea({
+        latitude: e.latlng.lat,
+        longitude: e.latlng.lng,
+      });
+    }
+  }, []);
+
+  useMapEvent("click", handleMapClick);
   return null;
 }
 
 // Configuración y cache del ícono del Punto de Partida (start-point.webp)
-// Banderita 3D con pedestal/base en la parte inferior izquierda:
-// - Centro horizontal de la base y mástil: x ≈ 31.9% del ancho (13.5px de 42px)
-// - Centro del pedestal elíptico en el suelo: y ≈ 93% del alto (46.5px de 50px)
 const START_POINT_SIZE: [number, number] = [42, 50];
 const START_POINT_ANCHOR: [number, number] = [13.5, 46.5];
 
@@ -138,8 +223,33 @@ function getStartingPinIcon(): L.Icon {
   return cachedStartingIcon;
 }
 
+// Configuración y cache del ícono central del Área de Cobertura (center-area.png)
+// Pin 3D azul apoyado sobre el centro del disco blanco concéntrico (x = 50%, y ≈ 60%)
+const AREA_CENTER_SIZE: [number, number] = [56, 56];
+const AREA_CENTER_ANCHOR: [number, number] = [28, 34];
+
+let cachedAreaCenterIcon: L.DivIcon | null = null;
+
+function getAreaCenterPinIcon(): L.DivIcon {
+  if (cachedAreaCenterIcon) return cachedAreaCenterIcon;
+  cachedAreaCenterIcon = L.divIcon({
+    className: "route-area-center-pin !bg-transparent !border-0",
+    iconSize: AREA_CENTER_SIZE,
+    iconAnchor: AREA_CENTER_ANCHOR,
+    html: `
+      <div style="width: 56px; height: 56px; pointer-events: none; user-select: none;">
+        <img
+          src="/assignment-route/center-area.png"
+          alt="Centro del área de cobertura"
+          style="width: 56px; height: 56px; object-fit: contain; display: block; pointer-events: none;"
+        />
+      </div>
+    `,
+  });
+  return cachedAreaCenterIcon;
+}
+
 // Configuración y cache de íconos numerados de paradas (stop-point.webp)
-// Coordenada situada en la parte inferior centrada (punta del pin)
 const STOP_POINT_SIZE: [number, number] = [42, 51.5];
 const STOP_POINT_ANCHOR: [number, number] = [21, 51.5];
 
@@ -201,24 +311,28 @@ function AnimatedRoutePolyline({
 
   useEffect(() => {
     if (!coordinates || coordinates.length < 2) {
-      setAnimatedCoords(coordinates || []);
-      return;
+      animFrameRef.current = requestAnimationFrame(() => {
+        setAnimatedCoords(coordinates || []);
+      });
+      return () => {
+        if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      };
     }
 
-    // Inicializar con los dos primeros puntos idénticos para inicio suave
-    setAnimatedCoords([coordinates[0], coordinates[0]]);
     startTimeRef.current = null;
-
     const totalPoints = coordinates.length;
-    // Duración fluida y pausada (~15% más lenta): entre 1650ms y 2500ms según la densidad de puntos
     const durationMs = Math.min(2500, Math.max(1650, totalPoints * 17));
 
     const animate = (timestamp: number) => {
-      if (!startTimeRef.current) startTimeRef.current = timestamp;
+      if (!startTimeRef.current) {
+        startTimeRef.current = timestamp;
+        setAnimatedCoords([coordinates[0], coordinates[0]]);
+        animFrameRef.current = requestAnimationFrame(animate);
+        return;
+      }
       const elapsed = timestamp - startTimeRef.current;
       const progress = Math.min(1, elapsed / durationMs);
 
-      // Curva easeInOut suave para eliminar el inicio apresurado y lograr un avance continuo y fluido
       const ease =
         progress < 0.5
           ? 2 * progress * progress
@@ -235,7 +349,6 @@ function AnimatedRoutePolyline({
       const p1 = coordinates[baseIndex];
       const p2 = coordinates[baseIndex + 1];
 
-      // Interpolación lineal precisa del punto de avance (cabeza del trazo)
       const currentHead: [number, number] = [
         p1[0] + (p2[0] - p1[0]) * fraction,
         p1[1] + (p2[1] - p1[1]) * fraction,
@@ -298,21 +411,13 @@ export function RouteCreationMap({
     currentStep,
     startingPoint,
     setStartingPoint,
+    areaCenter,
+    areaRadiusMeters,
+    setAreaCenter,
     cartStops,
+    calculationState,
     calculatedRoute,
   } = useRouteCreationWizard();
-
-  const [lastAddedStop, setLastAddedStop] = useState<RouteCartStop | null>(null);
-  const prevStopsCountRef = useRef(cartStops.length);
-
-  // Detectar nueva casa agregada para enfocar el mapa
-  useEffect(() => {
-    if (cartStops.length > prevStopsCountRef.current) {
-      const latest = cartStops[cartStops.length - 1];
-      setLastAddedStop(latest);
-    }
-    prevStopsCountRef.current = cartStops.length;
-  }, [cartStops]);
 
   const zoomInRef = useRef<() => void>(() => {});
   const zoomOutRef = useRef<() => void>(() => {});
@@ -323,11 +428,41 @@ export function RouteCreationMap({
   };
 
   const isStartingPointStep = currentStep === RouteWizardStep.STARTING_POINT;
+  const isAreaSelectionStep = currentStep === RouteWizardStep.AREA_SELECTION;
+
+  // Mostrar el área circular y su indicador central mientras NO se hayan iniciado/calculado las rutas
+  // ni se esté en el resumen final.
+  const showSearchArea =
+    Boolean(areaCenter) &&
+    calculationState === "idle" &&
+    (currentStep === RouteWizardStep.AREA_SELECTION ||
+      currentStep === RouteWizardStep.STOPS_CART);
+
+  const tileConfig = useMemo(() => getRouteMapTileConfig("stadia_osm_bright"), []);
+
+  // Renderer SVG dedicado para el círculo de búsqueda (evita recortes o frames en blanco con L.Canvas + fitBounds)
+  const areaSvgRenderer = useMemo(() => L.svg({ padding: 0.5 }), []);
+
+  const areaCenterLatLng = useMemo<[number, number] | null>(
+    () => (areaCenter ? [areaCenter.latitude, areaCenter.longitude] : null),
+    [areaCenter]
+  );
+
+  const areaCirclePathOptions = useMemo(
+    () => ({
+      color: "#0e4dcb",
+      weight: 2.5,
+      opacity: 0.9,
+      fillColor: "#2579f6",
+      fillOpacity: 0.16,
+    }),
+    []
+  );
 
   return (
     <div
       className={`relative w-full h-full overflow-hidden ${
-        isStartingPointStep ? "cursor-crosshair" : ""
+        isStartingPointStep || isAreaSelectionStep ? "cursor-crosshair" : ""
       } ${className}`}
     >
       <MapContainer
@@ -342,26 +477,51 @@ export function RouteCreationMap({
         preferCanvas={true}
         className="w-full h-full z-0"
       >
-        {/* Capa Base Oficial: OpenStreetMap */}
+        {/* Capa Base: Stadia Maps OSM Bright */}
         <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          maxZoom={19}
-          subdomains={["a", "b", "c"]}
-          attribution="&copy; OpenStreetMap contributors"
+          url={tileConfig.url}
+          maxZoom={tileConfig.maxZoom}
+          {...(tileConfig.subdomains ? { subdomains: tileConfig.subdomains } : {})}
+          attribution={tileConfig.attribution}
         />
 
         <MapController
           selectedCandidate={selectedCandidate}
-          lastAddedStop={lastAddedStop}
+          areaCenter={areaCenter}
+          areaRadiusMeters={areaRadiusMeters}
+          showSearchArea={showSearchArea}
           calculatedCoordinates={calculatedRoute?.coordinates}
           onRegisterZoom={handleRegisterZoom}
         />
 
-        {/* Captura de clic para Punto de Partida (Paso 2) */}
-        <MapStartingPointPicker
-          isActive={isStartingPointStep}
+        {/* Captura de clics para Punto de Partida (Paso 4) o Centro del Área (Paso 5) */}
+        <MapClickPicker
+          isStartingPointActive={isStartingPointStep}
+          isAreaSelectionActive={isAreaSelectionStep}
           onPickStartingPoint={setStartingPoint}
+          onPickAreaCenter={setAreaCenter}
         />
+
+        {/* Circunferencia y marcador central del Área de Cobertura (desaparece al calcular rutas) */}
+        {showSearchArea && areaCenterLatLng && (
+          <>
+            <Circle
+              key="search-area-circle"
+              center={areaCenterLatLng}
+              radius={areaRadiusMeters}
+              renderer={areaSvgRenderer}
+              interactive={false}
+              pathOptions={areaCirclePathOptions}
+            />
+            <Marker
+              key="area-center-marker"
+              position={areaCenterLatLng}
+              icon={getAreaCenterPinIcon()}
+              zIndexOffset={600}
+              interactive={false}
+            />
+          </>
+        )}
 
         {/* Trazado Vial Animado con Avance Progresivo */}
         {calculatedRoute?.coordinates && calculatedRoute.coordinates.length > 0 && (
@@ -377,7 +537,7 @@ export function RouteCreationMap({
         )}
 
         {/* Marcadores numerados del Carrito de Paradas (sin popover) */}
-        {cartStops.map((stop) => {
+        {cartStops.map((stop: RouteCartStop) => {
           const icon = getStopCartPinIcon(stop.orderIndex);
 
           return (

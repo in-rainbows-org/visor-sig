@@ -54,12 +54,14 @@ class Settings(BaseSettings):
         default=100 * 1024 * 1024, env="GEODATA_MAX_ZIP_BYTES"
     )
 
-    # ── OSRM / Motor de Enrutamiento ──────────────────────────────────────────
-    OSRM_BASE_URL: str = Field(
-        default="https://router.project-osrm.org", env="OSRM_BASE_URL"
+    # ── Stadia Maps (Valhalla) / Motor de Enrutamiento ────────────────────────
+    STADIA_MAPS_API_KEY: str = Field(default="", env="STADIA_MAPS_API_KEY")
+    STADIA_MAPS_BASE_URL: str = Field(
+        default="https://api.stadiamaps.com", env="STADIA_MAPS_BASE_URL"
     )
-    OSRM_TIMEOUT_SECONDS: float = Field(
-        default=10.0, gt=0, env="OSRM_TIMEOUT_SECONDS"
+    STADIA_MAPS_COSTING: str = Field(default="auto", env="STADIA_MAPS_COSTING")
+    STADIA_MAPS_TIMEOUT_SECONDS: float = Field(
+        default=10.0, gt=0, env="STADIA_MAPS_TIMEOUT_SECONDS"
     )
 
     # ── Google Maps / Routes API (Opcional / Legacy) ───────────────────────────

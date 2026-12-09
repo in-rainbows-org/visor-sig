@@ -1,7 +1,5 @@
-from app.modules.route_assignments.infrastructure.external.osrm_route_provider import (
-    OSRMRouteProvider,
+from app.modules.route_assignments.infrastructure.external.stadia_valhalla_route_provider import (
+    StadiaValhallaRouteProvider,
 )
 
-GoogleRoutesProvider = OSRMRouteProvider
-
-__all__ = ["OSRMRouteProvider", "GoogleRoutesProvider"]
+__all__ = ["StadiaValhallaRouteProvider"]

@@ -12,7 +12,9 @@ import { useRouter } from "next/navigation";
 import { appToast } from "@/features/shared/presentation/components/notifications/toast";
 import type { FixedCodeCandidate } from "../../domain/entities/fixed-code-candidate.entity";
 import {
+  AreaSearchState,
   CalculatedRoute,
+  RouteAreaCenter,
   RouteCalculationState,
   RouteCartStop,
   RouteCreationWizardState,
@@ -26,6 +28,7 @@ import {
   routeCreationWizardReducer,
 } from "./route-creation-wizard-reducer";
 import { routeAssignmentRepository } from "../../infrastructure/repositories/route-assignment.repository-impl";
+import { routeCandidateRepository } from "../../infrastructure/repositories/route-candidate.repository-impl";
 
 export type RouteCreationWizardContextType = {
   state: RouteCreationWizardState;
@@ -35,12 +38,16 @@ export type RouteCreationWizardContextType = {
   scheduledDate: string | null;
   serviceType: RouteServiceType | null;
   startingPoint: RouteStartingPoint | null;
+  areaCenter: RouteAreaCenter | null;
+  areaRadiusMeters: number;
+  areaMaxStops: number;
+  areaSearchState: AreaSearchState;
+  areaSearchDirty: boolean;
   cartStops: RouteCartStop[];
   calculationState: RouteCalculationState;
   calculatedRoute: CalculatedRoute | null;
   isSaving: boolean;
   saveError: string | null;
-  isSearchVisible: boolean;
   canAdvance: boolean;
 
   startWizard: () => void;
@@ -48,6 +55,10 @@ export type RouteCreationWizardContextType = {
   setScheduledDate: (date: string) => void;
   selectServiceType: (serviceType: RouteServiceType) => void;
   setStartingPoint: (point: RouteStartingPoint) => void;
+  setAreaCenter: (center: RouteAreaCenter) => void;
+  setAreaRadiusMeters: (radiusMeters: number) => void;
+  setAreaMaxStops: (maxStops: number) => void;
+  searchStopsInArea: () => Promise<boolean>;
   addStop: (candidate: FixedCodeCandidate) => void;
   removeStop: (id: string) => void;
   reorderStops: (stops: RouteCartStop[]) => void;
@@ -86,6 +97,75 @@ export function RouteCreationWizardProvider({ children }: { children: ReactNode 
     dispatch({ type: "SET_STARTING_POINT", payload: point });
   }, []);
 
+  const setAreaCenter = useCallback((center: RouteAreaCenter) => {
+    dispatch({ type: "SET_AREA_CENTER", payload: center });
+  }, []);
+
+  const setAreaRadiusMeters = useCallback((radiusMeters: number) => {
+    dispatch({ type: "SET_AREA_RADIUS", payload: radiusMeters });
+  }, []);
+
+  const setAreaMaxStops = useCallback((maxStops: number) => {
+    dispatch({ type: "SET_AREA_MAX_STOPS", payload: maxStops });
+  }, []);
+
+  const searchStopsInArea = useCallback(async (): Promise<boolean> => {
+    if (!state.areaCenter) {
+      appToast.warning("Debes hacer clic en el mapa para fijar el centro del área.");
+      return false;
+    }
+
+    dispatch({ type: "START_AREA_SEARCH" });
+    try {
+      const res = await routeCandidateRepository.searchCodigosFijosByArea({
+        centerLatitude: state.areaCenter.latitude,
+        centerLongitude: state.areaCenter.longitude,
+        radiusMeters: state.areaRadiusMeters,
+        limit: state.areaMaxStops,
+        serviceType: state.serviceType,
+      });
+
+      if (res.ok) {
+        const candidates = res.data;
+        dispatch({ type: "SET_AREA_STOPS", payload: candidates });
+
+        if (candidates.length === 0) {
+          const serviceHint =
+            state.serviceType === "RECONNECTION"
+              ? "para reconexión (estado distinto de Normal)"
+              : "para corte (estado distinto de Cortado)";
+          appToast.warning(
+            "Sin códigos fijos en el área",
+            `No se encontraron viviendas elegibles ${serviceHint} dentro de este radio. Amplía el área o cambia el centro.`
+          );
+          return false;
+        }
+
+        appToast.success(
+          `${candidates.length} ${candidates.length === 1 ? "parada encontrada" : "paradas encontradas"}`,
+          "Puedes ver las viviendas en el mapa o ajustar el área antes de continuar."
+        );
+        return true;
+      } else {
+        dispatch({ type: "FAIL_AREA_SEARCH" });
+        appToast.error(
+          "Error al buscar paradas en el área",
+          res.errors?.[0] || "No se pudo consultar los códigos fijos del área seleccionada."
+        );
+        return false;
+      }
+    } catch {
+      dispatch({ type: "FAIL_AREA_SEARCH" });
+      appToast.error("Error de conexión al buscar códigos fijos en el servidor.");
+      return false;
+    }
+  }, [
+    state.areaCenter,
+    state.areaRadiusMeters,
+    state.areaMaxStops,
+    state.serviceType,
+  ]);
+
   const addStop = useCallback((candidate: FixedCodeCandidate) => {
     dispatch({ type: "ADD_STOP", payload: candidate });
   }, []);
@@ -104,7 +184,7 @@ export function RouteCreationWizardProvider({ children }: { children: ReactNode 
       return;
     }
     if (state.cartStops.length === 0) {
-      appToast.warning("Debes agregar al menos una parada para calcular la ruta");
+      appToast.warning("Debes tener al menos una parada para calcular la ruta");
       return;
     }
 
@@ -225,6 +305,13 @@ export function RouteCreationWizardProvider({ children }: { children: ReactNode 
         return state.serviceType !== null;
       case RouteWizardStep.STARTING_POINT:
         return state.startingPoint !== null;
+      case RouteWizardStep.AREA_SELECTION:
+        return (
+          state.areaCenter !== null &&
+          state.areaSearchState === "searched" &&
+          !state.areaSearchDirty &&
+          state.cartStops.length > 0
+        );
       case RouteWizardStep.STOPS_CART:
         return state.cartStops.length > 0 && state.calculationState === "calculated";
       case RouteWizardStep.SUMMARY:
@@ -238,6 +325,9 @@ export function RouteCreationWizardProvider({ children }: { children: ReactNode 
     state.scheduledDate,
     state.serviceType,
     state.startingPoint,
+    state.areaCenter,
+    state.areaSearchState,
+    state.areaSearchDirty,
     state.cartStops.length,
     state.calculationState,
   ]);
@@ -253,6 +343,8 @@ export function RouteCreationWizardProvider({ children }: { children: ReactNode 
     } else if (state.currentStep === RouteWizardStep.SERVICE_TYPE) {
       dispatch({ type: "GO_TO_STEP", payload: RouteWizardStep.STARTING_POINT });
     } else if (state.currentStep === RouteWizardStep.STARTING_POINT) {
+      dispatch({ type: "GO_TO_STEP", payload: RouteWizardStep.AREA_SELECTION });
+    } else if (state.currentStep === RouteWizardStep.AREA_SELECTION) {
       dispatch({ type: "GO_TO_STEP", payload: RouteWizardStep.STOPS_CART });
     } else if (state.currentStep === RouteWizardStep.STOPS_CART) {
       dispatch({ type: "GO_TO_STEP", payload: RouteWizardStep.SUMMARY });
@@ -263,6 +355,8 @@ export function RouteCreationWizardProvider({ children }: { children: ReactNode 
     if (state.currentStep === RouteWizardStep.SUMMARY) {
       dispatch({ type: "GO_TO_STEP", payload: RouteWizardStep.STOPS_CART });
     } else if (state.currentStep === RouteWizardStep.STOPS_CART) {
+      dispatch({ type: "GO_TO_STEP", payload: RouteWizardStep.AREA_SELECTION });
+    } else if (state.currentStep === RouteWizardStep.AREA_SELECTION) {
       dispatch({ type: "GO_TO_STEP", payload: RouteWizardStep.STARTING_POINT });
     } else if (state.currentStep === RouteWizardStep.STARTING_POINT) {
       dispatch({ type: "GO_TO_STEP", payload: RouteWizardStep.SERVICE_TYPE });
@@ -287,8 +381,6 @@ export function RouteCreationWizardProvider({ children }: { children: ReactNode 
     dispatch({ type: "GO_TO_STEP", payload: step });
   }, []);
 
-  const isSearchVisible = state.currentStep === RouteWizardStep.STOPS_CART;
-
   const value = useMemo(
     () => ({
       state,
@@ -298,18 +390,26 @@ export function RouteCreationWizardProvider({ children }: { children: ReactNode 
       scheduledDate: state.scheduledDate,
       serviceType: state.serviceType,
       startingPoint: state.startingPoint,
+      areaCenter: state.areaCenter,
+      areaRadiusMeters: state.areaRadiusMeters,
+      areaMaxStops: state.areaMaxStops,
+      areaSearchState: state.areaSearchState,
+      areaSearchDirty: state.areaSearchDirty,
       cartStops: state.cartStops,
       calculationState: state.calculationState,
       calculatedRoute: state.calculatedRoute,
       isSaving: state.isSaving,
       saveError: state.saveError,
-      isSearchVisible,
       canAdvance,
       startWizard,
       selectTechnician,
       setScheduledDate,
       selectServiceType,
       setStartingPoint,
+      setAreaCenter,
+      setAreaRadiusMeters,
+      setAreaMaxStops,
+      searchStopsInArea,
       addStop,
       removeStop,
       reorderStops,
@@ -323,13 +423,16 @@ export function RouteCreationWizardProvider({ children }: { children: ReactNode 
     }),
     [
       state,
-      isSearchVisible,
       canAdvance,
       startWizard,
       selectTechnician,
       setScheduledDate,
       selectServiceType,
       setStartingPoint,
+      setAreaCenter,
+      setAreaRadiusMeters,
+      setAreaMaxStops,
+      searchStopsInArea,
       addStop,
       removeStop,
       reorderStops,

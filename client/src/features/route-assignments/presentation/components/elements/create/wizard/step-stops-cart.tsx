@@ -64,7 +64,7 @@ export function StepStopsCart() {
               Paradas de la ruta
             </h3>
             <p className="text-xs text-slate-500 leading-relaxed mt-1">
-              Usa el buscador para añadir viviendas al recorrido.
+              Vuelve al paso anterior para seleccionar un área y cargar viviendas elegibles.
             </p>
           </div>
 
@@ -73,7 +73,7 @@ export function StepStopsCart() {
             <div className="relative w-48 h-40 sm:w-56 sm:h-48 flex items-center justify-center mt-1">
               <Image
                 src="/assignment-route/start-select-stops.webp"
-                alt="Buscar y agregar viviendas a la ruta"
+                alt="Seleccionar viviendas en el área"
                 fill
                 sizes="224px"
                 priority
@@ -93,18 +93,11 @@ export function StepStopsCart() {
                   Paradas de la ruta
                 </h3>
                 <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
-                  Viviendas añadidas al recorrido de la asignación.
+                  {calculationState === "calculated"
+                    ? "Ruta optimizada lista. Puedes finalizar o volver atrás para cambiar el área."
+                    : "Viviendas encontradas dentro del área seleccionada."}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  window.dispatchEvent(new CustomEvent("minimize-wizard-sheet"));
-                }}
-                className="lg:hidden h-8 px-3 rounded-full bg-blue-50 text-blue-600 text-[11px] font-bold flex items-center gap-1 border-0 cursor-pointer active:scale-95"
-              >
-                <span>+ Agregar</span>
-              </button>
             </div>
             <div className="mt-2">
               <span className="inline-flex items-center text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 text-slate-700">
@@ -113,7 +106,7 @@ export function StepStopsCart() {
             </div>
           </div>
 
-          {/* Lista de paradas fija (sin drag and drop) */}
+          {/* Lista de paradas fija */}
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-1 space-y-2.5 scrollbar-thin scrollbar-thumb-slate-200">
             {cartStops.map((stop: RouteCartStop) => (
               <div
@@ -143,15 +136,17 @@ export function StepStopsCart() {
                   </div>
                 </div>
 
-                {/* Botón para remover del carrito */}
-                <button
-                  type="button"
-                  onClick={() => removeStop(stop.id)}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 transition-colors shrink-0 cursor-pointer border-0 shadow-none bg-transparent"
-                  title="Quitar parada"
-                >
-                  <Trash2 className="size-4 stroke-[2]" />
-                </button>
+                {/* Botón para remover solo disponible antes de calcular las rutas */}
+                {calculationState !== "calculated" && calculationState !== "calculating" && (
+                  <button
+                    type="button"
+                    onClick={() => removeStop(stop.id)}
+                    className="p-1.5 text-slate-400 hover:text-slate-700 transition-colors shrink-0 cursor-pointer border-0 shadow-none bg-transparent"
+                    title="Quitar parada"
+                  >
+                    <Trash2 className="size-4 stroke-[2]" />
+                  </button>
+                )}
               </div>
             ))}
           </div>
@@ -163,36 +158,22 @@ export function StepStopsCart() {
         <button
           type="button"
           onClick={prevStep}
-          className="h-11 px-5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200/80 border-0 shadow-none flex items-center gap-1.5 transition active:scale-95 cursor-pointer shrink-0"
+          disabled={calculationState === "calculating"}
+          className="h-11 px-5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200/80 border-0 shadow-none flex items-center gap-1.5 transition active:scale-95 cursor-pointer shrink-0 disabled:opacity-50"
         >
           <ArrowLeft className="size-3.5 stroke-[2.5]" />
           <span>Atrás</span>
         </button>
 
         {cartStops.length === 0 ? (
-          <>
-            {/* En Escritorio: botón Calcular rutas deshabilitado */}
-            <button
-              type="button"
-              disabled
-              className="hidden lg:flex h-11 px-6 rounded-full font-semibold text-xs items-center gap-2 border-0 shadow-none bg-slate-100 text-slate-400 cursor-not-allowed shrink-0"
-            >
-              <Route className="size-3.5 stroke-[2]" />
-              <span>Calcular rutas</span>
-            </button>
-
-            {/* En Móviles y Tablets: botón Ir al buscador para cerrar el sheet y buscar viviendas */}
-            <button
-              type="button"
-              onClick={() => {
-                window.dispatchEvent(new CustomEvent("minimize-wizard-sheet"));
-              }}
-              className="lg:hidden h-11 px-6 rounded-full font-semibold text-xs flex items-center gap-2 border-0 shadow-none bg-gradient-to-r from-[#0e4dcb] via-[#1a66e5] to-[#2579f6] text-white hover:opacity-95 active:scale-[0.98] cursor-pointer shrink-0"
-            >
-              <span>Ir al buscador</span>
-              <ArrowRight className="size-3.5 stroke-[2.5]" />
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={prevStep}
+            className="h-11 px-6 rounded-full font-semibold text-xs flex items-center gap-2 border-0 shadow-none bg-gradient-to-r from-[#0e4dcb] via-[#1a66e5] to-[#2579f6] text-white hover:opacity-95 active:scale-[0.98] cursor-pointer shrink-0"
+          >
+            <span>Definir área</span>
+            <ArrowRight className="size-3.5 stroke-[2.5]" />
+          </button>
         ) : calculationState === "calculated" ? (
           <button
             type="button"

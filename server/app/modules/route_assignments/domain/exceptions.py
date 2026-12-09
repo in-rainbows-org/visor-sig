@@ -50,15 +50,16 @@ class InvalidStopSequenceException(ValidationException):
     code = "INVALID_STOP_SEQUENCE"
 
 
-class OSRMRouteException(DomainException):
-    """Fallo en el servicio externo de cálculo de rutas de OSRM."""
+class RouteProviderException(DomainException):
+    """Fallo en el servicio externo de cálculo de rutas viales."""
 
-    code = "OSRM_ROUTES_ERROR"
-    message = "No fue posible calcular la ruta vial a través de OSRM."
+    code = "ROUTE_PROVIDER_ERROR"
+    message = "No fue posible calcular la ruta vial a través del proveedor de rutas."
 
 
-# Alias de compatibilidad
-GoogleRoutesException = OSRMRouteException
+# Aliases de compatibilidad
+OSRMRouteException = RouteProviderException
+GoogleRoutesException = RouteProviderException
 
 
 class InvalidDateRangeException(ValidationException):

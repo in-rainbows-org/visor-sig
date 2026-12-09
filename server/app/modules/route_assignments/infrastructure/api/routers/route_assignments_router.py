@@ -64,8 +64,8 @@ from app.modules.route_assignments.infrastructure.api.schemas.route_schemas impo
     CalculateRouteRequest,
     OptimizedStopRead,
 )
-from app.modules.route_assignments.infrastructure.external.osrm_route_provider import (
-    OSRMRouteProvider,
+from app.modules.route_assignments.infrastructure.external.stadia_valhalla_route_provider import (
+    StadiaValhallaRouteProvider,
 )
 from app.modules.route_assignments.infrastructure.persistence.models.assignment_model import (
     AssignmentModel,
@@ -117,16 +117,18 @@ router = APIRouter(prefix="/route-assignments", tags=["Asignaciones y Rutas"])
 @router.post(
     "/routes/calculate",
     response_model=CalculateRouteRead,
-    summary="Calcular y optimizar ruta de paradas con OSRM",
+    summary="Calcular y optimizar ruta de paradas con Stadia Maps (Valhalla)",
 )
 def calculate_route(
     request: CalculateRouteRequest,
     _: CurrentUser,
 ) -> CalculateRouteRead:
     """Calcula la mejor ruta y desglosa tramos viales para una lista de hasta 10 paradas."""
-    provider = OSRMRouteProvider(
-        base_url=settings.OSRM_BASE_URL,
-        timeout_seconds=settings.OSRM_TIMEOUT_SECONDS,
+    provider = StadiaValhallaRouteProvider(
+        api_key=settings.STADIA_MAPS_API_KEY,
+        base_url=settings.STADIA_MAPS_BASE_URL,
+        costing=settings.STADIA_MAPS_COSTING,
+        timeout_seconds=settings.STADIA_MAPS_TIMEOUT_SECONDS,
     )
     use_case = CalculateRouteUseCase(provider)
 

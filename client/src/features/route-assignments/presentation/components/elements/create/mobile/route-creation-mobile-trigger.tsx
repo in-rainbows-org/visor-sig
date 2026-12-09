@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ArrowRight, User, Calendar, Scissors, MapPin, Home, FileCheck } from "lucide-react";
+import { ArrowRight, User, Calendar, Scissors, MapPin, Radar, Home, FileCheck } from "lucide-react";
 import { RouteWizardStep } from "@/features/route-assignments/domain/entities/route-wizard.entity";
 import type { RouteCreationMobileTriggerProps } from "./types";
 import { cn } from "@/lib/utils";
@@ -45,9 +45,14 @@ export function RouteCreationMobileTrigger({
           label: "Continuar con Paso 4: Punto de partida",
           icon: <MapPin className="size-4 stroke-[2.5]" />,
         };
+      case RouteWizardStep.AREA_SELECTION:
+        return {
+          label: "Continuar con Paso 5: Área de cobertura",
+          icon: <Radar className="size-4 stroke-[2.5]" />,
+        };
       case RouteWizardStep.STOPS_CART:
         return {
-          label: `Continuar con Paso 5: Paradas (${cartStopsCount})`,
+          label: `Continuar con Paso 6: Paradas (${cartStopsCount})`,
           icon: <Home className="size-4 stroke-[2.5]" />,
         };
       case RouteWizardStep.SUMMARY:

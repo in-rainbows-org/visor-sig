@@ -8,13 +8,30 @@ export enum RouteWizardStep {
   SCHEDULE_DATE = 2,  // Fecha de asignación
   SERVICE_TYPE = 3,   // Selección de Tipo de Servicio (Cortes vs Reconexiones)
   STARTING_POINT = 4, // Selección interactiva de Punto de Partida en el mapa
-  STOPS_CART = 5,     // Carrito de paradas, búsqueda, reordenamiento y cálculo
-  SUMMARY = 6,        // Resumen final y confirmación deslizable
+  AREA_SELECTION = 5, // Selección de área circular (centro, radio y cantidad de paradas)
+  STOPS_CART = 6,     // Listado de paradas encontradas y cálculo de rutas
+  SUMMARY = 7,        // Resumen final y confirmación deslizable
 }
+
+export const AREA_RADIUS_MIN_METERS = 100;
+export const AREA_RADIUS_MAX_METERS = 1500;
+export const AREA_RADIUS_STEP_METERS = 50;
+export const AREA_RADIUS_DEFAULT_METERS = 250;
+
+export const AREA_STOPS_MIN = 1;
+export const AREA_STOPS_MAX = 10;
+export const AREA_STOPS_DEFAULT = 5;
 
 export type RouteServiceType = "CUT" | "RECONNECTION";
 
 export type RouteCalculationState = "idle" | "calculating" | "calculated";
+
+export type AreaSearchState = "idle" | "searching" | "searched";
+
+export type RouteAreaCenter = {
+  latitude: number;
+  longitude: number;
+};
 
 export type RouteTechnician = {
   id: string;
@@ -69,6 +86,11 @@ export type RouteCreationWizardState = {
   scheduledDate: string | null;
   serviceType: RouteServiceType | null;
   startingPoint: RouteStartingPoint | null;
+  areaCenter: RouteAreaCenter | null;
+  areaRadiusMeters: number;
+  areaMaxStops: number;
+  areaSearchState: AreaSearchState;
+  areaSearchDirty: boolean;
   cartStops: RouteCartStop[];
   calculationState: RouteCalculationState;
   calculatedRoute: CalculatedRoute | null;

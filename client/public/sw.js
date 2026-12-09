@@ -87,7 +87,10 @@ function isStaticCacheablePath(pathname) {
 }
 
 function isMapTileUrl(url) {
-  return url.hostname.endsWith("tile.openstreetmap.org");
+  return (
+    url.hostname.endsWith("tile.openstreetmap.org") ||
+    url.hostname === "tiles.stadiamaps.com"
+  );
 }
 
 function getShellCacheKey(request, url) {

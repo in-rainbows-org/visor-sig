@@ -1,6 +1,7 @@
 import math
 from typing import Any
 import uuid
+from geoalchemy2 import Geography
 from sqlalchemy import String, cast, func
 from sqlmodel import Session, select
 
@@ -241,6 +242,124 @@ class SqlModelConsultationReader(ConsultationReader):
                 longitude=r.longitude,
             )
             for r in rows
+        ]
+
+    @staticmethod
+    def _haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+        r = 6_371_000.0
+        dlat = math.radians(lat2 - lat1)
+        dlon = math.radians(lon2 - lon1)
+        a = (
+            math.sin(dlat / 2.0) ** 2
+            + math.cos(math.radians(lat1))
+            * math.cos(math.radians(lat2))
+            * math.sin(dlon / 2.0) ** 2
+        )
+        return 2.0 * r * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+
+    def search_codigos_fijos_by_area(
+        self,
+        center_latitude: float,
+        center_longitude: float,
+        radius_meters: float,
+        limit: int,
+        service_type: str | None = None,
+    ) -> list[CodigoFijoAssignmentCandidateDTO]:
+        """Búsqueda espacial de códigos fijos elegibles dentro de un radio geográfico en metros."""
+        version_id = self._get_active_version_id(LayerKind.CODIGOS_FIJOS.value)
+        if not version_id:
+            return []
+
+        conditions: list[Any] = [
+            CodigoFijoModel.data_version_id == version_id,
+            CodigoFijoModel.deleted_date.is_(None),
+        ]
+
+        if service_type == "CUT":
+            conditions.append(CodigoFijoModel.status != 3)
+        elif service_type == "RECONNECTION":
+            conditions.append(CodigoFijoModel.status != 1)
+
+        bind = self.session.get_bind()
+        is_postgres = bind is not None and bind.dialect.name == "postgresql"
+
+        if is_postgres:
+            center_geog = cast(
+                func.ST_SetSRID(func.ST_MakePoint(center_longitude, center_latitude), 4326),
+                Geography(srid=4326),
+            )
+            geom_geog = cast(CodigoFijoModel.geometry, Geography(srid=4326))
+            conditions.append(func.ST_DWithin(geom_geog, center_geog, radius_meters))
+
+            stmt = (
+                select(
+                    CodigoFijoModel.id,
+                    CodigoFijoModel.fixed_code,
+                    CodigoFijoModel.name,
+                    CodigoFijoModel.status,
+                    CodigoFijoModel.latitude,
+                    CodigoFijoModel.longitude,
+                )
+                .where(*conditions)
+                .order_by(func.ST_Distance(geom_geog, center_geog).asc(), CodigoFijoModel.id)
+                .limit(limit)
+            )
+            rows = self.session.exec(stmt).all()
+            return [
+                CodigoFijoAssignmentCandidateDTO(
+                    id=r.id,
+                    fixed_code=r.fixed_code,
+                    name=r.name,
+                    status=r.status,
+                    latitude=r.latitude,
+                    longitude=r.longitude,
+                )
+                for r in rows
+            ]
+
+        # Respaldo geodésico (Haversine + bounding box) para motores sin PostGIS (ej. SQLite en tests)
+        lat_delta = radius_meters / 111_320.0
+        cos_lat = max(math.cos(math.radians(center_latitude)), 1e-6)
+        lon_delta = radius_meters / (111_320.0 * cos_lat)
+
+        conditions.extend(
+            [
+                CodigoFijoModel.latitude >= center_latitude - lat_delta,
+                CodigoFijoModel.latitude <= center_latitude + lat_delta,
+                CodigoFijoModel.longitude >= center_longitude - lon_delta,
+                CodigoFijoModel.longitude <= center_longitude + lon_delta,
+            ]
+        )
+
+        stmt = select(
+            CodigoFijoModel.id,
+            CodigoFijoModel.fixed_code,
+            CodigoFijoModel.name,
+            CodigoFijoModel.status,
+            CodigoFijoModel.latitude,
+            CodigoFijoModel.longitude,
+        ).where(*conditions)
+
+        rows = self.session.exec(stmt).all()
+        within_radius: list[tuple[float, Any]] = []
+        for r in rows:
+            dist_m = self._haversine_meters(
+                center_latitude, center_longitude, r.latitude, r.longitude
+            )
+            if dist_m <= radius_meters:
+                within_radius.append((dist_m, r))
+
+        within_radius.sort(key=lambda pair: (pair[0], str(pair[1].id)))
+        return [
+            CodigoFijoAssignmentCandidateDTO(
+                id=r.id,
+                fixed_code=r.fixed_code,
+                name=r.name,
+                status=r.status,
+                latitude=r.latitude,
+                longitude=r.longitude,
+            )
+            for _, r in within_radius[:limit]
         ]
 
     def search_lotes(

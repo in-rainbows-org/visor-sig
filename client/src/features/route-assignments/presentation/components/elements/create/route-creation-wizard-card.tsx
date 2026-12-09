@@ -10,6 +10,7 @@ import { StepTechnician } from "./wizard/step-technician";
 import { StepScheduleDate } from "./wizard/step-schedule-date";
 import { StepServiceType } from "./wizard/step-service-type";
 import { StepStartingPoint } from "./wizard/step-starting-point";
+import { StepAreaSelection } from "./wizard/step-area-selection";
 import { StepStopsCart } from "./wizard/step-stops-cart";
 import { StepSummary } from "./wizard/step-summary";
 
@@ -116,6 +117,20 @@ export function RouteCreationWizardCard() {
                 className="w-full h-full flex flex-col"
               >
                 <StepStartingPoint />
+              </motion.div>
+            )}
+
+            {currentStep === RouteWizardStep.AREA_SELECTION && (
+              <motion.div
+                key="step-area-selection"
+                custom={1}
+                variants={transitionVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className="w-full h-full flex flex-col"
+              >
+                <StepAreaSelection />
               </motion.div>
             )}
 

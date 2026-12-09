@@ -17,6 +17,7 @@ import { StepTechnician } from "../wizard/step-technician";
 import { StepScheduleDate } from "../wizard/step-schedule-date";
 import { StepServiceType } from "../wizard/step-service-type";
 import { StepStartingPoint } from "../wizard/step-starting-point";
+import { StepAreaSelection } from "../wizard/step-area-selection";
 import { StepStopsCart } from "../wizard/step-stops-cart";
 import { StepSummary } from "../wizard/step-summary";
 import type { RouteCreationMobileWizardProps } from "./types";
@@ -27,8 +28,10 @@ export function RouteCreationMobileWizard({
   onOpenChange,
   className = "",
 }: RouteCreationMobileWizardProps) {
-  const { currentStep } = useRouteCreationWizard();
+  const { currentStep, areaCenter } = useRouteCreationWizard();
   const [isMobile, setIsMobile] = useState(false);
+  const isCompactAreaSheet =
+    currentStep === RouteWizardStep.AREA_SELECTION && areaCenter !== null;
 
   useEffect(() => {
     const handleResize = () => {
@@ -67,12 +70,29 @@ export function RouteCreationMobileWizard({
   };
 
   return (
-    <Sheet open={isOpen} onOpenChange={onOpenChange}>
+    <Sheet
+      modal={!isCompactAreaSheet}
+      open={isOpen}
+      onOpenChange={onOpenChange}
+    >
       <SheetContent
         side="bottom"
         showCloseButton={false}
+        onInteractOutside={(e) => {
+          if (isCompactAreaSheet) {
+            e.preventDefault();
+          }
+        }}
+        overlayClassName={
+          isCompactAreaSheet
+            ? "bg-transparent backdrop-blur-none pointer-events-none"
+            : undefined
+        }
         className={cn(
-          "fixed bottom-0 left-0 right-0 h-[88vh] max-h-[88vh] w-full p-0 m-0 bg-white border-0 shadow-2xl rounded-t-3xl flex flex-col z-[2000] overflow-hidden outline-none data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:top-auto data-[side=bottom]:h-[88vh] data-[side=bottom]:max-h-[88vh]",
+          "fixed bottom-0 left-0 right-0 w-full p-0 m-0 bg-white border-0 shadow-2xl rounded-t-3xl flex flex-col z-[2000] overflow-hidden outline-none data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:top-auto transition-all duration-300",
+          isCompactAreaSheet
+            ? "h-[52vh] max-h-[52vh] data-[side=bottom]:h-[52vh] data-[side=bottom]:max-h-[52vh]"
+            : "h-[88vh] max-h-[88vh] data-[side=bottom]:h-[88vh] data-[side=bottom]:max-h-[88vh]",
           className
         )}
       >
@@ -167,6 +187,20 @@ export function RouteCreationMobileWizard({
                 className="w-full h-full min-h-0 flex flex-col flex-1"
               >
                 <StepStartingPoint />
+              </motion.div>
+            )}
+
+            {currentStep === RouteWizardStep.AREA_SELECTION && (
+              <motion.div
+                key="mobile-step-area-selection"
+                custom={1}
+                variants={transitionVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className="w-full h-full min-h-0 flex flex-col flex-1"
+              >
+                <StepAreaSelection />
               </motion.div>
             )}
 

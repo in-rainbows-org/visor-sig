@@ -182,6 +182,7 @@ export function TechnicianAssignmentDetailView({
           selectedStop={selectedStop}
           technicianLocation={technicianLocation}
           hideZoomControls={isStopsDrawerOpen || isFinalizeDrawerOpen}
+          tileStyle="stadia_osm_bright"
         />
       </div>
 

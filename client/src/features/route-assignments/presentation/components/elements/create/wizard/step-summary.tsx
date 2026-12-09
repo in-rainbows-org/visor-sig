@@ -308,7 +308,7 @@ export function StepSummary() {
         <SlideConfirm
           onConfirm={saveAssignment}
           text="Desliza para confirmar"
-          confirmedText={isSaving ? "Guardando en el servidor..." : "Asignación confirmada"}
+          confirmedText={isSaving ? "Guardando" : "Asignación confirmada"}
           disabled={isSaving}
           variant="emerald"
           height={48}

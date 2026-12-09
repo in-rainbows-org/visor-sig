@@ -15,6 +15,10 @@ from app.modules.consultations.application.queries.search_codigos_fijos_for_assi
     SearchCodigosFijosForAssignmentQuery,
     SearchCodigosFijosForAssignmentQueryHandler,
 )
+from app.modules.consultations.application.queries.search_codigos_fijos_by_area import (
+    SearchCodigosFijosByAreaQuery,
+    SearchCodigosFijosByAreaQueryHandler,
+)
 from app.modules.consultations.application.queries.get_lotes_consultation import (
     GetLotesConsultationQuery,
     GetLotesConsultationQueryHandler,
@@ -117,6 +121,46 @@ def search_codigos_fijos_for_assignment(
     results = handler.execute(
         SearchCodigosFijosForAssignmentQuery(
             fixed_code=fixed_code,
+            limit=limit,
+            service_type=service_type,
+        )
+    )
+
+    return [
+        CodigoFijoAssignmentCandidateSchema(
+            id=item.id,
+            fixed_code=item.fixed_code,
+            name=item.name,
+            status=item.status,
+            latitude=item.latitude,
+            longitude=item.longitude,
+        )
+        for item in results
+    ]
+
+
+@router.get(
+    "/codigos-fijos/for-assignment/by-area",
+    response_model=list[CodigoFijoAssignmentCandidateSchema],
+    status_code=status.HTTP_200_OK,
+    summary="Búsqueda espacial de Códigos Fijos elegibles dentro de un radio geográfico",
+)
+def search_codigos_fijos_for_assignment_by_area(
+    db: DBSession,
+    user: CurrentUser,
+    center_latitude: float = Query(..., ge=-90.0, le=90.0, description="Latitud del centro del área"),
+    center_longitude: float = Query(..., ge=-180.0, le=180.0, description="Longitud del centro del área"),
+    radius_meters: float = Query(..., ge=50.0, le=5000.0, description="Radio de búsqueda en metros"),
+    limit: int = Query(10, ge=1, le=10, description="Cantidad máxima de paradas a retornar (1 a 10)"),
+    service_type: str | None = Query(None, description="Tipo de servicio de asignación: CUT o RECONNECTION"),
+) -> list[CodigoFijoAssignmentCandidateSchema]:
+    reader = SqlModelConsultationReader(db)
+    handler = SearchCodigosFijosByAreaQueryHandler(reader)
+    results = handler.execute(
+        SearchCodigosFijosByAreaQuery(
+            center_latitude=center_latitude,
+            center_longitude=center_longitude,
+            radius_meters=radius_meters,
             limit=limit,
             service_type=service_type,
         )

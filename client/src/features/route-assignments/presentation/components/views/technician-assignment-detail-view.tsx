@@ -78,7 +78,7 @@ export function TechnicianAssignmentDetailView({
     updateAssignmentLocally,
   });
 
-  const { technicianLocation } = useAssignmentRealtime({
+  const { technicianLocation, sendLocationPing } = useAssignmentRealtime({
     assignmentId: resolvedAssignmentId,
     assignmentStatus: assignment?.status,
     role: "TECHNICIAN",
@@ -176,11 +176,13 @@ export function TechnicianAssignmentDetailView({
         <AssignmentDetailMapDynamic
           assignmentId={assignment.id}
           assignmentStatus={assignment.status}
+          viewerRole="TECHNICIAN"
           startLatitude={assignment.startLatitude}
           startLongitude={assignment.startLongitude}
           stops={assignment.stops}
           selectedStop={selectedStop}
           technicianLocation={technicianLocation}
+          onTechnicianOwnLocation={sendLocationPing}
           hideZoomControls={isStopsDrawerOpen || isFinalizeDrawerOpen}
           tileStyle="stadia_osm_bright"
         />
@@ -258,7 +260,7 @@ export function TechnicianAssignmentDetailView({
         onSelectStop={selectStop}
         showBackButton={true}
         backHref="/mis-asignaciones"
-        backLabel="Volver a mis asignaciones"
+        backLabel="Volver"
         showMetricsCards={false}
         customStopsList={
           <TechnicianStopsList

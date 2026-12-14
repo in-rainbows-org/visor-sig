@@ -40,10 +40,10 @@ export function AssignmentDetailProgress({
     <div className={cn("pt-1.5 shrink-0 space-y-2", className)}>
       {/* Fila de Título y Conteo */}
       <div className="flex items-center justify-between text-xs">
-        <h5 className={cn("font-bold text-slate-800 tracking-tight", titleClassName)}>
+        <h5 className={cn("font-semibold text-slate-800 tracking-tight", titleClassName)}>
           {title}
         </h5>
-        <span className="font-semibold text-slate-500 text-[11px] sm:text-xs">
+        <span className="font-medium text-slate-500 text-[11px] sm:text-xs">
           {effectiveCompleted} de {effectiveTotal} completadas
         </span>
       </div>
@@ -51,7 +51,7 @@ export function AssignmentDetailProgress({
       {/* Barra de Progreso que crece de izquierda a derecha con porcentaje blanco centrado únicamente dentro del espacio verde */}
       <div className="w-full h-7 sm:h-[30px] bg-slate-100 rounded-full overflow-hidden p-0.5 border-0 shadow-none relative flex items-center justify-start">
         {percentage === 0 && (
-          <span className="absolute inset-0 flex items-center justify-center text-slate-600 font-bold text-xs sm:text-sm select-none tracking-tight">
+          <span className="absolute inset-0 flex items-center justify-center text-slate-600 font-semibold text-xs sm:text-sm select-none tracking-tight">
             0%
           </span>
         )}
@@ -63,7 +63,7 @@ export function AssignmentDetailProgress({
           style={{ width: `${percentage}%` }}
         >
           {percentage > 0 && (
-            <span className="text-white text-xs sm:text-sm font-bold leading-none select-none tracking-tight px-1.5 whitespace-nowrap">
+            <span className="text-white text-xs sm:text-sm font-semibold leading-none select-none tracking-tight px-1.5 whitespace-nowrap">
               {percentage}%
             </span>
           )}

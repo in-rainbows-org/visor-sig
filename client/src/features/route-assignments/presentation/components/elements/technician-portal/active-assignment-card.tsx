@@ -93,12 +93,12 @@ export function ActiveAssignmentCard({
         <div className="space-y-1 min-w-0 flex-1">
           {/* Badge "En progreso" con play icon */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#dbeafe] text-[#1e40af] text-[11px] sm:text-xs font-bold shadow-none">
+            <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#dbeafe] text-[#1e40af] text-[11px] sm:text-xs font-semibold shadow-none">
               <span className="text-[9px]">▶</span>
               <span>En progreso</span>
             </span>
             {(assignment.pendingSyncCount ?? 0) > 0 && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] sm:text-[11px] font-bold shadow-none">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] sm:text-[11px] font-semibold shadow-none">
                 <CloudOff className="size-3 shrink-0" />
                 <span>{assignment.pendingSyncCount} por sincronizar</span>
               </span>
@@ -106,12 +106,12 @@ export function ActiveAssignmentCard({
           </div>
 
           {/* Titular del servicio (sin truncate para que haga wrap natural si es necesario) */}
-          <h3 className="text-base sm:text-lg md:text-xl font-black text-white tracking-tight leading-[1.15] break-words">
+          <h3 className="text-base sm:text-lg md:text-xl font-semibold text-white tracking-tight leading-[1.15] break-words">
             {serviceLabel}
           </h3>
 
           {/* Fecha y hora de inicio con icono */}
-          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-blue-100 font-medium leading-tight">
+          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-blue-100 font-normal leading-tight">
             <CalendarClock className="size-3.5 text-blue-200 shrink-0" />
             <span>{formatStartedAt(assignment.startedAt)}</span>
           </div>

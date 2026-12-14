@@ -32,21 +32,21 @@ function AssignmentStatusBadge({ status }: { status: AssignmentDetail["status"] 
   switch (status) {
     case "COMPLETED":
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border-0 shadow-none shrink-0">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border-0 shadow-none shrink-0">
           <span className="size-1.5 rounded-full bg-emerald-500 shrink-0" />
           <span>Completada</span>
         </span>
       );
     case "IN_PROGRESS":
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border-0 shadow-none shrink-0">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border-0 shadow-none shrink-0">
           <span className="size-1.5 rounded-full bg-amber-500 shrink-0" />
           <span>En proceso</span>
         </span>
       );
     case "CANCELLED":
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border-0 shadow-none shrink-0">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-rose-50 text-rose-700 border-0 shadow-none shrink-0">
           <span className="size-1.5 rounded-full bg-rose-500 shrink-0" />
           <span>Cancelada</span>
         </span>
@@ -54,7 +54,7 @@ function AssignmentStatusBadge({ status }: { status: AssignmentDetail["status"] 
     case "ASSIGNED":
     default:
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border-0 shadow-none shrink-0">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border-0 shadow-none shrink-0">
           <span className="size-1.5 rounded-full bg-slate-400 shrink-0" />
           <span>Pendiente</span>
         </span>
@@ -85,11 +85,10 @@ export function TechnicianAssignmentMobileHeader({
       <div className="flex items-center justify-between gap-2">
         <Link
           href="/mis-asignaciones"
-          className="inline-flex items-center gap-1 h-8 px-2.5 sm:px-3 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 border-0 shadow-none transition active:scale-95 cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1 h-8 px-3 rounded-full text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 border-0 shadow-none transition active:scale-95 cursor-pointer shrink-0"
         >
-          <ChevronLeft className="size-4 stroke-[2.5] shrink-0" />
-          <span className="truncate">Volver</span>
-          <span className="hidden min-[390px]:inline">a mis asignaciones</span>
+          <ChevronLeft className="size-4 stroke-[2.2] shrink-0" />
+          <span>Volver</span>
         </Link>
 
         {/* Grupo derecho: Estado + Botón touch de compactar/desplegar */}
@@ -138,10 +137,10 @@ export function TechnicianAssignmentMobileHeader({
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block leading-tight">
+                <span className="text-[10px] font-medium uppercase tracking-wider text-slate-500 block leading-tight">
                   Tipo de servicio
                 </span>
-                <h4 className="text-sm font-bold text-slate-900 leading-tight mt-0.5 truncate">
+                <h4 className="text-sm font-semibold text-slate-900 leading-tight mt-0.5 truncate">
                   {isCut ? "Corte" : "Reconexión"}
                 </h4>
               </div>
@@ -152,10 +151,10 @@ export function TechnicianAssignmentMobileHeader({
 
             {/* Columna Derecha: Inicio de ruta */}
             <div className="min-w-0 flex-1 pl-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block leading-tight">
+              <span className="text-[10px] font-medium uppercase tracking-wider text-slate-500 block leading-tight">
                 Inicio de ruta
               </span>
-              <h4 className="text-sm font-bold text-slate-900 font-mono leading-tight mt-0.5 truncate">
+              <h4 className="text-sm font-semibold text-slate-900 font-mono leading-tight mt-0.5 truncate">
                 {formatStartTime(assignment.startedAt)}
               </h4>
             </div>
@@ -169,6 +168,7 @@ export function TechnicianAssignmentMobileHeader({
         stops={assignment.stops}
         completedStops={assignment.completedStops}
         title="Progreso de asignación"
+        titleClassName="font-semibold"
         className={cn(
           "px-2.5 transition-all duration-300",
           isCollapsed ? "pt-0 space-y-1.5" : "pt-0.5 space-y-2"
@@ -179,7 +179,7 @@ export function TechnicianAssignmentMobileHeader({
       {showOfflineBanner && syncState && (
         <div
           className={cn(
-            "mx-2.5 px-3 py-1.5 rounded-2xl text-[11px] font-bold flex items-center justify-between gap-2 select-none",
+            "mx-2.5 px-3 py-1.5 rounded-2xl text-[11px] font-medium flex items-center justify-between gap-2 select-none",
             syncState.isSyncing
               ? "bg-blue-50 text-[#0e4dcb]"
               : "bg-amber-50 text-amber-800"

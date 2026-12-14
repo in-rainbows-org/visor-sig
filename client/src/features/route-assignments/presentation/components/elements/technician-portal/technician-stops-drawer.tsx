@@ -53,6 +53,12 @@ function formatSummaryDate(dateStr?: string | null): string {
   }
 }
 
+const STOPS_TAB_ORDER: Record<StopsFilterOption, number> = {
+  PENDING: 0,
+  FAILED: 1,
+  COMPLETED: 2,
+};
+
 export function TechnicianStopsDrawer({
   open,
   onOpenChange,
@@ -68,6 +74,13 @@ export function TechnicianStopsDrawer({
   isStarting = false,
 }: TechnicianStopsDrawerProps) {
   const [activeTab, setActiveTab] = useState<StopsFilterOption>("PENDING");
+  const [tabDirection, setTabDirection] = useState<number>(1);
+
+  const handleChangeTab = (nextTab: StopsFilterOption) => {
+    if (nextTab === activeTab) return;
+    setTabDirection(STOPS_TAB_ORDER[nextTab] > STOPS_TAB_ORDER[activeTab] ? 1 : -1);
+    setActiveTab(nextTab);
+  };
 
   const handleSelect = (stop: AssignmentStopDetail) => {
     onSelectStop?.(stop);
@@ -94,17 +107,17 @@ export function TechnicianStopsDrawer({
           
           {/* SECCIÓN 1: DETALLES */}
           <section className="space-y-2.5">
-            <h4 className="text-base sm:text-lg font-bold text-slate-800 tracking-tight">
+            <h4 className="text-base sm:text-lg font-semibold text-slate-800 tracking-tight">
               Detalles
             </h4>
 
             {/* Fila 1: Card de Fecha programada (color celeste sin contorno) */}
             <div className="w-full bg-sky-50 rounded-2xl p-3.5 flex items-center justify-between shadow-none border-0">
               <div className="space-y-0.5 min-w-0 pr-2">
-                <span className="text-[10px] sm:text-[11px] font-bold text-sky-700 uppercase tracking-wider block">
+                <span className="text-[10px] sm:text-[11px] font-medium text-sky-700 uppercase tracking-wider block">
                   Fecha programada
                 </span>
-                <span className="text-xs sm:text-sm font-bold text-sky-950 truncate block">
+                <span className="text-xs sm:text-sm font-semibold text-sky-950 truncate block">
                   {formatSummaryDate(scheduledDate)}
                 </span>
               </div>
@@ -123,10 +136,10 @@ export function TechnicianStopsDrawer({
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-blue-100/70 rounded-2xl p-3 flex items-center justify-between shadow-none border-0">
                 <div className="space-y-0.5 min-w-0 pr-1">
-                  <span className="text-[10px] sm:text-[11px] font-bold text-blue-700 uppercase tracking-wider block">
+                  <span className="text-[10px] sm:text-[11px] font-medium text-blue-700 uppercase tracking-wider block">
                     Total casas
                   </span>
-                  <span className="text-sm sm:text-base font-bold text-blue-950 truncate block">
+                  <span className="text-sm sm:text-base font-semibold text-blue-950 truncate block">
                     {effectiveTotal} {effectiveTotal === 1 ? "casa" : "casas"}
                   </span>
                 </div>
@@ -143,10 +156,10 @@ export function TechnicianStopsDrawer({
 
               <div className="bg-purple-50/90 rounded-2xl p-3 flex items-center justify-between shadow-none border-0">
                 <div className="space-y-0.5 min-w-0 pr-1">
-                  <span className="text-[10px] sm:text-[11px] font-bold text-purple-700 uppercase tracking-wider block">
+                  <span className="text-[10px] sm:text-[11px] font-medium text-purple-700 uppercase tracking-wider block">
                     Distancia total
                   </span>
-                  <span className="text-sm sm:text-base font-bold text-purple-950 truncate block">
+                  <span className="text-sm sm:text-base font-semibold text-purple-950 truncate block">
                     {Number(totalDistanceKm ?? 0).toFixed(1)} km
                   </span>
                 </div>
@@ -170,30 +183,31 @@ export function TechnicianStopsDrawer({
               stops={stops}
               completedStops={completedStops}
               title="Progreso de asignación"
-              titleClassName="text-base sm:text-lg font-bold text-slate-800 tracking-tight"
+              titleClassName="text-base sm:text-lg font-semibold text-slate-800 tracking-tight"
               className="px-0.5 pt-0 space-y-2.5"
             />
           </section>
 
           {/* SECCIÓN 3: PARADAS */}
           <section className="space-y-3">
-            <h4 className="text-base sm:text-lg font-bold text-slate-800 tracking-tight">
+            <h4 className="text-base sm:text-lg font-semibold text-slate-800 tracking-tight">
               Paradas
             </h4>
 
-            {/* Segmented switch de 3 pestañas más redondas y sin sombra */}
+            {/* Segmented switch de 3 pestañas con indicador deslizante y conteo inferior */}
             <TechnicianStopsFilterTabs
               activeTab={activeTab}
-              onChangeTab={setActiveTab}
+              onChangeTab={handleChangeTab}
               stops={stops}
             />
 
-            {/* Listado filtrado de paradas con estado vacío dedicado */}
+            {/* Listado filtrado de paradas con animación direccional de entrada y salida */}
             <TechnicianStopsList
               stops={stops}
               selectedStop={selectedStop ?? null}
               onSelectStop={onSelectStop ? handleSelect : undefined}
               activeFilter={activeTab}
+              transitionDirection={tabDirection}
               showHeader={false}
             />
           </section>
@@ -220,7 +234,7 @@ export function TechnicianStopsDrawer({
           <DrawerClose asChild>
             <button
               type="button"
-              className="w-full h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition active:scale-95 cursor-pointer border-0 inline-flex items-center justify-center gap-1.5"
+              className="w-full h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs transition active:scale-95 cursor-pointer border-0 inline-flex items-center justify-center gap-1.5"
             >
               <X className="size-3.5 stroke-[2.5]" />
               <span>Cerrar</span>

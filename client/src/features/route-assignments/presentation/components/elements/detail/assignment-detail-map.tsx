@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { CircleAlert } from "lucide-react";
+import { Car, CircleAlert } from "lucide-react";
 import {
   MapContainer,
   TileLayer,
@@ -18,6 +18,10 @@ import type {
 import type { TechnicianLocation } from "@/features/route-assignments/domain/entities/realtime-tracking.entity";
 import type { TrackingSignal } from "@/features/route-assignments/domain/entities/vehicle-motion.entity";
 import { cn } from "@/lib/utils";
+import {
+  notifyGeolocationError,
+  requestCurrentBrowserPosition,
+} from "@/features/route-assignments/presentation/utils/browser-geolocation";
 import { routeAssignmentRepository } from "@/features/route-assignments/infrastructure/repositories/route-assignment.repository-impl";
 import { RouteCreationZoomControls } from "../create/route-creation-zoom-controls";
 import {
@@ -40,7 +44,10 @@ type MapControllerProps = {
   isStartingPointSelected?: boolean;
   startLatitude?: number;
   startLongitude?: number;
+  assignmentStatus?: AssignmentDetailStatus;
+  viewerRole: "ADMIN" | "TECHNICIAN";
   onRegisterZoom: (zoomIn: () => void, zoomOut: () => void) => void;
+  onRegisterFocusLocation: (focusPoint: (lat: number, lng: number) => void) => void;
 };
 
 /**
@@ -68,7 +75,10 @@ function MapController({
   isStartingPointSelected,
   startLatitude,
   startLongitude,
+  assignmentStatus,
+  viewerRole,
   onRegisterZoom,
+  onRegisterFocusLocation,
 }: MapControllerProps) {
   const map = useMap();
   const hasFittedRef = useRef(false);
@@ -89,21 +99,71 @@ function MapController({
       () => map.zoomIn(),
       () => map.zoomOut()
     );
-  }, [map, onRegisterZoom]);
+    onRegisterFocusLocation((latitude: number, longitude: number) => {
+      const isDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
+      const pixelOffsetX = isDesktop ? 240 : 0;
+      const mapHeight =
+        map.getSize()?.y || (typeof window !== "undefined" ? window.innerHeight : 600);
+      // En vista móvil de técnico, compensar hacia abajo para despejar los cards superiores
+      const pixelOffsetY =
+        !isDesktop && viewerRole === "TECHNICIAN"
+          ? -Math.round(mapHeight * 0.14)
+          : 0;
+      const targetZoom = 17;
 
-  // Auto-encuadre inicial: alineado hacia la derecha para despejar la tarjeta izquierda (+10% zoom más cerca)
+      try {
+        const center = getOffsetCenter(
+          map,
+          latitude,
+          longitude,
+          targetZoom,
+          pixelOffsetX,
+          pixelOffsetY
+        );
+        map.flyTo(center, targetZoom, {
+          animate: true,
+          duration: 0.8,
+        });
+      } catch {
+        map.flyTo([latitude, longitude], targetZoom, {
+          animate: true,
+          duration: 0.8,
+        });
+      }
+    });
+  }, [map, viewerRole, onRegisterZoom, onRegisterFocusLocation]);
+
+  // Auto-encuadre inicial: en escritorio despeja la tarjeta izquierda; en móvil de técnico
+  // desplaza el enfoque hacia abajo para no quedar tapado por el header y card superior.
   useEffect(() => {
     if (!allCoordinates || allCoordinates.length === 0 || hasFittedRef.current) return;
 
     try {
       const bounds = L.latLngBounds(allCoordinates);
       const isDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
-      // 530px a la izquierda reserva el espacio de la tarjeta lateral y da un encuadre 10% más cercano
-      const paddingLeft = isDesktop ? 530 : 40;
+      const mapHeight =
+        map.getSize()?.y || (typeof window !== "undefined" ? window.innerHeight : 760);
+
+      let paddingLeft = isDesktop ? 530 : 40;
+      let paddingRight = 44;
+      let paddingTop = 44;
+      let paddingBottom = 44;
+
+      if (!isDesktop && viewerRole === "TECHNICIAN") {
+        paddingLeft = 32;
+        paddingRight = 32;
+        paddingBottom = 96;
+        const desiredTop =
+          assignmentStatus === "IN_PROGRESS"
+            ? Math.min(370, Math.round(mapHeight * 0.46))
+            : Math.min(290, Math.round(mapHeight * 0.36));
+        const maxTop = Math.max(80, mapHeight - paddingBottom - 150);
+        paddingTop = Math.min(desiredTop, maxTop);
+      }
 
       map.fitBounds(bounds, {
-        paddingTopLeft: [paddingLeft, 44],
-        paddingBottomRight: [44, 44],
+        paddingTopLeft: [paddingLeft, paddingTop],
+        paddingBottomRight: [paddingRight, paddingBottom],
         animate: true,
         maxZoom: 16.0,
       });
@@ -112,7 +172,7 @@ function MapController({
     } catch {
       // Ignorar si las coordenadas no forman un bounding box válido
     }
-  }, [allCoordinates, map]);
+  }, [allCoordinates, assignmentStatus, viewerRole, map]);
 
   // Enfocar punto de partida cuando es seleccionado con compensación lateral (desktop) o vertical (móvil)
   useEffect(() => {
@@ -308,6 +368,7 @@ type RouteLegSegment = {
 export type AssignmentDetailMapProps = {
   assignmentId: string;
   assignmentStatus?: AssignmentDetailStatus;
+  viewerRole?: "ADMIN" | "TECHNICIAN";
   startLatitude: number;
   startLongitude: number;
   stops: readonly AssignmentStopDetail[];
@@ -318,12 +379,19 @@ export type AssignmentDetailMapProps = {
   tileStyle?: RouteMapTileStyle;
   onSelectStop?: (stop: AssignmentStopDetail) => void;
   onSelectStartingPoint?: () => void;
+  onTechnicianOwnLocation?: (location: {
+    latitude: number;
+    longitude: number;
+    heading?: number | null;
+    speed?: number | null;
+  }) => void;
   className?: string;
 };
 
 export function AssignmentDetailMap({
   assignmentId,
   assignmentStatus,
+  viewerRole = "ADMIN",
   startLatitude,
   startLongitude,
   stops,
@@ -334,10 +402,14 @@ export function AssignmentDetailMap({
   tileStyle = "osm",
   onSelectStop,
   onSelectStartingPoint,
+  onTechnicianOwnLocation,
   className = "w-full h-full",
 }: AssignmentDetailMapProps) {
   const zoomInRef = useRef<() => void>(() => {});
   const zoomOutRef = useRef<() => void>(() => {});
+  const focusLocationRef = useRef<(lat: number, lng: number) => void>(() => {});
+  const liveVehiclePositionGetterRef = useRef<() => [number, number] | null>(() => null);
+  const [isLocatingSelf, setIsLocatingSelf] = useState(false);
   const [trackingSignalState, setTrackingSignalState] = useState<{
     assignmentId: string;
     signal: TrackingSignal;
@@ -350,10 +422,110 @@ export function AssignmentDetailMap({
     setTrackingSignalState({ assignmentId, signal });
   }, [assignmentId]);
 
-  const handleRegisterZoom = (zIn: () => void, zOut: () => void) => {
+  const handleRegisterZoom = useCallback((zIn: () => void, zOut: () => void) => {
     zoomInRef.current = zIn;
     zoomOutRef.current = zOut;
-  };
+  }, []);
+
+  const handleRegisterFocusLocation = useCallback(
+    (focusPoint: (lat: number, lng: number) => void) => {
+      focusLocationRef.current = focusPoint;
+    },
+    []
+  );
+
+  const handleRegisterVehiclePositionGetter = useCallback(
+    (getter: () => [number, number] | null) => {
+      liveVehiclePositionGetterRef.current = getter;
+    },
+    []
+  );
+
+  const isAssignmentActive = assignmentStatus === "IN_PROGRESS";
+  const isMountedActiveRef = useRef(isAssignmentActive);
+  useEffect(() => {
+    isMountedActiveRef.current = isAssignmentActive;
+    return () => {
+      isMountedActiveRef.current = false;
+    };
+  }, [isAssignmentActive]);
+
+  const hasLiveTechnicianLocation = Boolean(
+    technicianLocation &&
+      typeof technicianLocation.latitude === "number" &&
+      Number.isFinite(technicianLocation.latitude) &&
+      typeof technicianLocation.longitude === "number" &&
+      Number.isFinite(technicianLocation.longitude)
+  );
+
+  const getBestLiveTechnicianCoords = useCallback((): [number, number] | null => {
+    const renderedLatLng = liveVehiclePositionGetterRef.current?.();
+    if (
+      renderedLatLng &&
+      Number.isFinite(renderedLatLng[0]) &&
+      Number.isFinite(renderedLatLng[1])
+    ) {
+      return renderedLatLng;
+    }
+    if (
+      technicianLocation &&
+      typeof technicianLocation.latitude === "number" &&
+      Number.isFinite(technicianLocation.latitude) &&
+      typeof technicianLocation.longitude === "number" &&
+      Number.isFinite(technicianLocation.longitude)
+    ) {
+      return [technicianLocation.latitude, technicianLocation.longitude];
+    }
+    return null;
+  }, [technicianLocation]);
+
+  const handleFocusLocateButton = useCallback(async () => {
+    if (!isAssignmentActive) return;
+
+    if (viewerRole === "ADMIN") {
+      const targetCoords = getBestLiveTechnicianCoords();
+      if (!targetCoords) return;
+      focusLocationRef.current(targetCoords[0], targetCoords[1]);
+      return;
+    }
+
+    if (isLocatingSelf) return;
+    setIsLocatingSelf(true);
+    const result = await requestCurrentBrowserPosition({
+      enableHighAccuracy: true,
+      timeout: 8000,
+      maximumAge: 3000,
+    });
+
+    if (!isMountedActiveRef.current) {
+      return;
+    }
+    setIsLocatingSelf(false);
+
+    if (result.ok) {
+      const { latitude, longitude, heading, speed } = result.coords;
+      onTechnicianOwnLocation?.({ latitude, longitude, heading, speed });
+      focusLocationRef.current(latitude, longitude);
+      return;
+    }
+
+    const fallbackCoords = getBestLiveTechnicianCoords();
+    if (fallbackCoords) {
+      focusLocationRef.current(fallbackCoords[0], fallbackCoords[1]);
+      return;
+    }
+
+    notifyGeolocationError(
+      result.reason,
+      "o verifica el GPS del dispositivo."
+    );
+  }, [
+    isAssignmentActive,
+    viewerRole,
+    getBestLiveTechnicianCoords,
+    isLocatingSelf,
+    onTechnicianOwnLocation,
+  ]);
 
   // 1. Trazados viales visibles según el estado de la asignación y de cada parada:
   // - Si assignmentStatus === "IN_PROGRESS": únicamente paradas con status "PENDING" o "IN_TRANSIT"
@@ -569,7 +741,10 @@ export function AssignmentDetailMap({
           isStartingPointSelected={isStartingPointSelected}
           startLatitude={startLatitude}
           startLongitude={startLongitude}
+          assignmentStatus={assignmentStatus}
+          viewerRole={viewerRole}
           onRegisterZoom={handleRegisterZoom}
+          onRegisterFocusLocation={handleRegisterFocusLocation}
         />
 
         {/* 1. Trazados Viales Animados con Avance Progresivo siguiendo calles reales (morado para IN_TRANSIT, azul para pendientes) */}
@@ -601,6 +776,7 @@ export function AssignmentDetailMap({
               routeCoordinates={activeTransitStop?.coordinates ?? null}
               technicianLocation={technicianLocation ?? null}
               onSignalChange={handleTrackingSignal}
+              onRegisterVehiclePositionGetter={handleRegisterVehiclePositionGetter}
             />
           )}
 
@@ -672,6 +848,20 @@ export function AssignmentDetailMap({
         <RouteCreationZoomControls
           onZoomIn={() => zoomInRef.current()}
           onZoomOut={() => zoomOutRef.current()}
+          showLocateButton={isAssignmentActive}
+          isLocating={viewerRole === "TECHNICIAN" && isLocatingSelf}
+          locateDisabled={viewerRole === "ADMIN" && !hasLiveTechnicianLocation}
+          locateLabel={
+            viewerRole === "ADMIN"
+              ? hasLiveTechnicianLocation
+                ? "Enfocar ubicación del técnico"
+                : "Esperando ubicación del técnico"
+              : "Centrar en mi ubicación actual"
+          }
+          locateIcon={
+            viewerRole === "ADMIN" ? <Car className="w-4 h-4" /> : undefined
+          }
+          onLocateCurrentUser={() => void handleFocusLocateButton()}
         />
       </div>
     </div>

@@ -214,10 +214,10 @@ export function TechnicianStackedBars({
     >
       {/* 1. Cabecera con título a la izquierda y subtítulo a la derecha */}
       <div className="flex items-center justify-between mb-4">
-        <h4 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+        <h4 className="text-base sm:text-lg font-semibold text-slate-900 tracking-tight">
           Rendimiento por asignación
         </h4>
-        <span className="text-xs text-slate-500 font-medium">
+        <span className="text-xs text-slate-500 font-normal">
           Últimas {n} asignaciones
         </span>
       </div>
@@ -228,7 +228,7 @@ export function TechnicianStackedBars({
         <div className="w-full sm:w-[130px] lg:w-[140px] shrink-0 flex flex-col justify-center">
           <div className="flex flex-col items-start leading-none">
             <span
-              className="stb-num text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight"
+              className="stb-num text-4xl sm:text-5xl font-bold text-slate-900 tracking-tight"
               aria-label={fmt(total)}
             >
               {fmt(total)
@@ -245,7 +245,7 @@ export function TechnicianStackedBars({
                   </span>
                 ))}
             </span>
-            <span className="text-xs sm:text-sm font-semibold text-slate-500 mt-2 leading-snug break-words">
+            <span className="text-xs sm:text-sm font-medium text-slate-500 mt-2 leading-snug break-words">
               Paradas procesadas
             </span>
           </div>
@@ -341,10 +341,10 @@ export function TechnicianStackedBars({
               {cur && (
                 <div className="flex flex-col gap-1.5">
                   <div>
-                    <span className="text-xs font-bold text-slate-900 leading-tight block truncate">
+                    <span className="text-xs font-semibold text-slate-900 leading-tight block truncate">
                       {cur.serviceLabel}
                     </span>
-                    <span className="text-[11px] font-medium text-slate-500 leading-tight block truncate">
+                    <span className="text-[11px] font-normal text-slate-500 leading-tight block truncate">
                       {cur.dateFormatted}
                     </span>
                   </div>
@@ -353,7 +353,7 @@ export function TechnicianStackedBars({
                     <div className="flex items-center justify-between gap-3 text-xs">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="size-2 rounded-full bg-[#4ba1fe] shrink-0" />
-                        <span className="text-slate-600 font-medium">Completadas</span>
+                        <span className="text-slate-600 font-normal">Completadas</span>
                       </div>
                       <b className="font-mono text-slate-900 font-semibold">{cur.completed}</b>
                     </div>
@@ -361,7 +361,7 @@ export function TechnicianStackedBars({
                     <div className="flex items-center justify-between gap-3 text-xs">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="size-2 rounded-full bg-[#fdd94f] shrink-0" />
-                        <span className="text-slate-600 font-medium">Pendientes</span>
+                        <span className="text-slate-600 font-normal">Pendientes</span>
                       </div>
                       <b className="font-mono text-slate-900 font-semibold">{cur.pending}</b>
                     </div>
@@ -369,7 +369,7 @@ export function TechnicianStackedBars({
                     <div className="flex items-center justify-between gap-3 text-xs">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="size-2 rounded-full bg-[#ef4444] shrink-0" />
-                        <span className="text-slate-600 font-medium">Fallidas</span>
+                        <span className="text-slate-600 font-normal">Fallidas</span>
                       </div>
                       <b className="font-mono text-slate-900 font-semibold">{cur.failed}</b>
                     </div>
@@ -380,7 +380,7 @@ export function TechnicianStackedBars({
           </div>
 
           {/* Eje inferior con rango de fechas */}
-          <div className="stb-axis mt-3 flex justify-between text-[11px] font-semibold text-slate-700 font-mono">
+          <div className="stb-axis mt-3 flex justify-between text-[11px] font-medium text-slate-700 font-mono">
             <span>{firstDate}</span>
             <span>{lastDate}</span>
           </div>

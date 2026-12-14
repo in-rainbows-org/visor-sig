@@ -13,6 +13,10 @@ import {
   useMapEvent,
 } from "react-leaflet";
 import type { FixedCodeCandidate } from "@/features/route-assignments/domain/entities/fixed-code-candidate.entity";
+import {
+  notifyGeolocationError,
+  requestCurrentBrowserPosition,
+} from "@/features/route-assignments/presentation/utils/browser-geolocation";
 import { RouteCreationZoomControls } from "./route-creation-zoom-controls";
 import { getRouteMapTileConfig } from "../map-tiles.config";
 import { useRouteCreationWizard } from "@/features/route-assignments/presentation/state/route-creation-wizard-store";
@@ -59,6 +63,7 @@ function MapController({
   showSearchArea,
   calculatedCoordinates,
   onRegisterZoom,
+  onRegisterFlyTo,
 }: {
   selectedCandidate: FixedCodeCandidate | null | undefined;
   areaCenter: RouteAreaCenter | null;
@@ -66,6 +71,7 @@ function MapController({
   showSearchArea: boolean;
   calculatedCoordinates?: [number, number][];
   onRegisterZoom: (zoomIn: () => void, zoomOut: () => void) => void;
+  onRegisterFlyTo: (flyToPoint: (lat: number, lng: number) => void) => void;
 }) {
   const map = useMap();
 
@@ -85,7 +91,34 @@ function MapController({
       () => map.zoomIn(),
       () => map.zoomOut()
     );
-  }, [map, onRegisterZoom]);
+    onRegisterFlyTo((latitude: number, longitude: number) => {
+      const targetZoom = 17;
+      const size = map.getSize();
+      const isDesktop =
+        typeof window !== "undefined" && window.innerWidth >= 1024;
+
+      if (isDesktop && size && size.x > 0) {
+        // Compensar la tarjeta flotante izquierda para centrar el punto en el mapa visible
+        const cardRightEdge =
+          window.innerWidth >= 1536 ? 564 : window.innerWidth >= 1280 ? 524 : 478;
+        const offsetX = Math.min(cardRightEdge, Math.round(size.x * 0.5)) / 2;
+        const projected = map.project([latitude, longitude], targetZoom);
+        const shiftedCenter = map.unproject(
+          L.point(projected.x - offsetX, projected.y),
+          targetZoom
+        );
+        map.flyTo(shiftedCenter, targetZoom, {
+          animate: true,
+          duration: 0.7,
+        });
+      } else {
+        map.flyTo([latitude, longitude], targetZoom, {
+          animate: true,
+          duration: 0.7,
+        });
+      }
+    });
+  }, [map, onRegisterZoom, onRegisterFlyTo]);
 
   // Enfocar suavemente a una vivienda seleccionada si aplica
   useEffect(() => {
@@ -115,9 +148,7 @@ function MapController({
         : 28;
       const rightPad = isDesktop ? 56 : 28;
       const topPad = isDesktop ? 72 : 44;
-      const bottomPad = isDesktop
-        ? 56
-        : Math.min(Math.round(size.y * 0.46), Math.max(96, Math.round(size.y * 0.32)));
+      const bottomPad = isDesktop ? 56 : 84;
 
       map.fitBounds(bounds, {
         paddingTopLeft: [leftPad, topPad],
@@ -125,7 +156,7 @@ function MapController({
         animate: true,
         maxZoom: 17,
       });
-    }, 80);
+    }, 40);
 
     return () => {
       window.clearTimeout(timer);
@@ -255,6 +286,52 @@ const STOP_POINT_ANCHOR: [number, number] = [21, 51.5];
 
 const stopIconCache = new Map<number, L.DivIcon>();
 
+/**
+ * Calcula retrasos progresivos suaves (en ms) ordenados desde el centro del área
+ * hacia la periferia para que las paradas aparezcan gradualmente en el mapa.
+ */
+function computeRadialRevealDelays(
+  stops: readonly RouteCartStop[],
+  center: RouteAreaCenter
+): Map<string, number> {
+  const delays = new Map<string, number>();
+  if (stops.length === 0) return delays;
+
+  const baseDelayMs = 140;
+  if (stops.length === 1) {
+    delays.set(stops[0].id, baseDelayMs);
+    return delays;
+  }
+
+  const cosLat = Math.max(Math.cos((center.latitude * Math.PI) / 180), 1e-6);
+  const measured = stops
+    .map((stop) => {
+      const dLat = (stop.latitude - center.latitude) * 111_320;
+      const dLng = (stop.longitude - center.longitude) * 111_320 * cosLat;
+      return {
+        id: stop.id,
+        distanceMeters: Math.hypot(dLat, dLng),
+      };
+    })
+    .sort((a, b) => a.distanceMeters - b.distanceMeters);
+
+  const minDist = measured[0].distanceMeters;
+  const maxDist = measured[measured.length - 1].distanceMeters;
+  const distSpan = Math.max(maxDist - minDist, 1);
+  const count = measured.length;
+  const totalWaveMs = Math.min(1650, Math.max(450, (count - 1) * 230));
+
+  measured.forEach((item, rankIndex) => {
+    const distRatio = (item.distanceMeters - minDist) / distSpan;
+    const rankRatio = rankIndex / (count - 1);
+    const waveProgress = 0.65 * distRatio + 0.35 * rankRatio;
+    const delayMs = baseDelayMs + Math.round(waveProgress * totalWaveMs);
+    delays.set(item.id, delayMs);
+  });
+
+  return delays;
+}
+
 function getStopCartPinIcon(orderIndex: number): L.DivIcon {
   const existing = stopIconCache.get(orderIndex);
   if (existing) return existing;
@@ -267,7 +344,7 @@ function getStopCartPinIcon(orderIndex: number): L.DivIcon {
     iconAnchor: STOP_POINT_ANCHOR,
     popupAnchor: [0, -51.5],
     html: `
-      <div style="position: relative; width: 42px; height: 51.5px; user-select: none;">
+      <div class="route-stop-pin-inner" style="position: relative; width: 42px; height: 51.5px; transform-origin: 21px 51.5px; user-select: none;">
         <img
           src="/navigation-map/stop-point.webp"
           alt="Parada ${orderIndex}"
@@ -297,6 +374,54 @@ function getStopCartPinIcon(orderIndex: number): L.DivIcon {
 
   stopIconCache.set(orderIndex, icon);
   return icon;
+}
+
+// Marcador de parada que reproduce una entrada suave y progresiva vía Web Animations API
+function RadialStopMarker({
+  position,
+  icon,
+  revealDelayMs,
+}: {
+  position: [number, number];
+  icon: L.DivIcon;
+  revealDelayMs: number | null;
+}) {
+  const markerRef = useRef<L.Marker | null>(null);
+
+  useEffect(() => {
+    if (revealDelayMs === null) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const inner = markerRef.current
+      ?.getElement()
+      ?.querySelector<HTMLElement>(".route-stop-pin-inner");
+    if (!inner || typeof inner.animate !== "function") return;
+
+    const anim = inner.animate(
+      [
+        { opacity: 0, transform: "translateY(14px) scale(0.4)" },
+        { opacity: 1, transform: "translateY(-2px) scale(1.04)", offset: 0.72 },
+        { opacity: 1, transform: "translateY(0) scale(1)" },
+      ],
+      {
+        duration: 520,
+        delay: revealDelayMs,
+        easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+        fill: "backwards",
+      }
+    );
+
+    return () => {
+      anim.cancel();
+    };
+  }, [revealDelayMs]);
+
+  return <Marker ref={markerRef} position={position} icon={icon} />;
 }
 
 // Subcomponente de polilínea animada que dibuja el avance progresivo de la ruta vial
@@ -413,6 +538,7 @@ export function RouteCreationMap({
     setStartingPoint,
     areaCenter,
     areaRadiusMeters,
+    areaSearchState,
     setAreaCenter,
     cartStops,
     calculationState,
@@ -421,14 +547,54 @@ export function RouteCreationMap({
 
   const zoomInRef = useRef<() => void>(() => {});
   const zoomOutRef = useRef<() => void>(() => {});
+  const flyToRef = useRef<(lat: number, lng: number) => void>(() => {});
+  const [isLocating, setIsLocating] = useState(false);
 
-  const handleRegisterZoom = (zIn: () => void, zOut: () => void) => {
+  const handleRegisterZoom = useCallback((zIn: () => void, zOut: () => void) => {
     zoomInRef.current = zIn;
     zoomOutRef.current = zOut;
-  };
+  }, []);
+
+  const handleRegisterFlyTo = useCallback(
+    (flyToPoint: (lat: number, lng: number) => void) => {
+      flyToRef.current = flyToPoint;
+    },
+    []
+  );
 
   const isStartingPointStep = currentStep === RouteWizardStep.STARTING_POINT;
   const isAreaSelectionStep = currentStep === RouteWizardStep.AREA_SELECTION;
+
+  const isStartingPointStepRef = useRef(isStartingPointStep);
+  useEffect(() => {
+    isStartingPointStepRef.current = isStartingPointStep;
+  }, [isStartingPointStep]);
+
+  const handleLocateCurrentUser = useCallback(async () => {
+    if (isLocating || !isStartingPointStepRef.current) return;
+
+    setIsLocating(true);
+    const result = await requestCurrentBrowserPosition({
+      enableHighAccuracy: true,
+      timeout: 10000,
+      maximumAge: 0,
+    });
+    setIsLocating(false);
+
+    if (!isStartingPointStepRef.current) return;
+
+    if (!result.ok) {
+      notifyGeolocationError(
+        result.reason,
+        "o haz clic directamente sobre el mapa."
+      );
+      return;
+    }
+
+    const { latitude, longitude } = result.coords;
+    setStartingPoint({ latitude, longitude });
+    flyToRef.current(latitude, longitude);
+  }, [isLocating, setStartingPoint]);
 
   // Mostrar el área circular y su indicador central mientras NO se hayan iniciado/calculado las rutas
   // ni se esté en el resumen final.
@@ -458,6 +624,25 @@ export function RouteCreationMap({
     }),
     []
   );
+
+  const renderedCartStops = useMemo(() => {
+    const shouldAnimateRadial =
+      areaSearchState === "searched" &&
+      calculationState === "idle" &&
+      Boolean(areaCenter);
+
+    const delays =
+      shouldAnimateRadial && areaCenter
+        ? computeRadialRevealDelays(cartStops, areaCenter)
+        : null;
+
+    return cartStops.map((stop: RouteCartStop) => ({
+      key: `stop-${stop.id}-${stop.orderIndex}`,
+      position: [stop.latitude, stop.longitude] as [number, number],
+      icon: getStopCartPinIcon(stop.orderIndex),
+      revealDelayMs: delays?.get(stop.id) ?? null,
+    }));
+  }, [cartStops, areaCenter, areaSearchState, calculationState]);
 
   return (
     <div
@@ -492,6 +677,7 @@ export function RouteCreationMap({
           showSearchArea={showSearchArea}
           calculatedCoordinates={calculatedRoute?.coordinates}
           onRegisterZoom={handleRegisterZoom}
+          onRegisterFlyTo={handleRegisterFlyTo}
         />
 
         {/* Captura de clics para Punto de Partida (Paso 4) o Centro del Área (Paso 5) */}
@@ -536,25 +722,26 @@ export function RouteCreationMap({
           />
         )}
 
-        {/* Marcadores numerados del Carrito de Paradas (sin popover) */}
-        {cartStops.map((stop: RouteCartStop) => {
-          const icon = getStopCartPinIcon(stop.orderIndex);
-
-          return (
-            <Marker
-              key={`stop-${stop.id}-${stop.orderIndex}`}
-              position={[stop.latitude, stop.longitude]}
-              icon={icon}
-            />
-          );
-        })}
+        {/* Marcadores numerados del Carrito de Paradas (aparición radial en Paso 5, sin popover) */}
+        {renderedCartStops.map((stop) => (
+          <RadialStopMarker
+            key={stop.key}
+            position={stop.position}
+            icon={stop.icon}
+            revealDelayMs={stop.revealDelayMs}
+          />
+        ))}
       </MapContainer>
 
-      {/* Controles Flotantes de Zoom (+ y -) */}
+      {/* Controles Flotantes de Zoom (+ y -) y Ubicación Actual (solo Paso 4) */}
       <div className="absolute bottom-20 sm:bottom-24 lg:bottom-6 lg:right-6 right-4 z-[1000] pointer-events-auto">
         <RouteCreationZoomControls
           onZoomIn={() => zoomInRef.current()}
           onZoomOut={() => zoomOutRef.current()}
+          showLocateButton={isStartingPointStep}
+          isLocating={isLocating}
+          locateLabel="Usar mi ubicación actual como punto de partida"
+          onLocateCurrentUser={() => void handleLocateCurrentUser()}
         />
       </div>
     </div>

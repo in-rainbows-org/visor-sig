@@ -42,7 +42,7 @@ export function TechnicianPortalView() {
       <div className="w-full space-y-6 sm:space-y-8 p-3.5 sm:p-6 md:p-8 pb-28 lg:pb-12 max-w-7xl mx-auto">
         {showSyncStatus && (
           <div
-            className={`rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold select-none ${
+            className={`rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm font-medium select-none ${
               syncState.isSyncing
                 ? "bg-blue-50 text-[#0e4dcb]"
                 : "bg-amber-50 text-amber-800"
@@ -68,7 +68,7 @@ export function TechnicianPortalView() {
               <button
                 type="button"
                 onClick={() => void syncState.triggerSync()}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 cursor-pointer border-0 transition active:scale-95"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0 cursor-pointer border-0 transition active:scale-95"
               >
                 <RefreshCw className="size-3.5" />
                 <span>Sincronizar</span>

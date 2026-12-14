@@ -19,6 +19,7 @@ type AssignmentRouteProgressProps = {
   routeCoordinates: readonly GeographicCoordinate[] | null;
   technicianLocation: TechnicianLocation | null;
   onSignalChange: (signal: TrackingSignal) => void;
+  onRegisterVehiclePositionGetter?: (getter: () => [number, number] | null) => void;
 };
 
 /**
@@ -32,6 +33,7 @@ export function AssignmentRouteProgress({
   routeCoordinates,
   technicianLocation,
   onSignalChange,
+  onRegisterVehiclePositionGetter,
 }: AssignmentRouteProgressProps) {
   const markerRef = useRef<L.Marker | null>(null);
   const routePolylineRef = useRef<L.Polyline | null>(null);
@@ -69,6 +71,17 @@ export function AssignmentRouteProgress({
     onInitialCoordinate: handleInitialCoordinate,
     onSignalChange,
   });
+
+  useEffect(() => {
+    if (!onRegisterVehiclePositionGetter) return;
+    onRegisterVehiclePositionGetter(() => {
+      const latLng = markerRef.current?.getLatLng();
+      return latLng ? [latLng.lat, latLng.lng] : null;
+    });
+    return () => {
+      onRegisterVehiclePositionGetter(() => null);
+    };
+  }, [onRegisterVehiclePositionGetter]);
 
   useEffect(() => () => {
     if (initialCoordinateFrameRef.current != null) {

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Calendar, CheckCircle2, CloudOff, Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type {
@@ -15,8 +16,59 @@ export interface TechnicianStopsListProps {
   onSelectStop?: (stop: AssignmentStopDetail) => void;
   showHeader?: boolean;
   activeFilter?: StopsFilterOption;
+  transitionDirection?: number;
   className?: string;
 }
+
+const filteredListVariants = {
+  initial: (direction: number) => ({
+    opacity: 0,
+    x: direction * 18,
+  }),
+  animate: {
+    opacity: 1,
+    x: 0,
+    transition: {
+      duration: 0.22,
+      ease: [0.22, 1, 0.36, 1] as const,
+      staggerChildren: 0.04,
+    },
+  },
+  exit: (direction: number) => ({
+    opacity: 0,
+    x: direction * -18,
+    transition: {
+      duration: 0.16,
+      ease: [0.4, 0, 1, 1] as const,
+    },
+  }),
+};
+
+const filteredStopItemVariants = {
+  initial: {
+    opacity: 0,
+    y: 10,
+    scale: 0.985,
+  },
+  animate: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: {
+      duration: 0.22,
+      ease: [0.22, 1, 0.36, 1] as const,
+    },
+  },
+  exit: {
+    opacity: 0,
+    y: -6,
+    scale: 0.985,
+    transition: {
+      duration: 0.14,
+      ease: [0.4, 0, 1, 1] as const,
+    },
+  },
+};
 
 function formatTime(date: Date | string | null | undefined): string {
   if (!date) return "--";
@@ -36,28 +88,28 @@ function StopStatusBadge({ status }: { status: AssignmentStopStatus }) {
   switch (normalized) {
     case "COMPLETED":
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-emerald-50 text-emerald-700 border-0 shadow-none shrink-0">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-medium bg-emerald-50 text-emerald-700 border-0 shadow-none shrink-0">
           <span className="size-1.5 rounded-full bg-emerald-500 shrink-0" />
           <span>Completa</span>
         </span>
       );
     case "ARRIVED":
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-amber-50 text-amber-700 border-0 shadow-none shrink-0">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-medium bg-amber-50 text-amber-700 border-0 shadow-none shrink-0">
           <span className="size-1.5 rounded-full bg-amber-500 shrink-0" />
           <span>En proceso</span>
         </span>
       );
     case "IN_TRANSIT":
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-sky-50 text-sky-700 border-0 shadow-none shrink-0">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-medium bg-sky-50 text-sky-700 border-0 shadow-none shrink-0">
           <span className="size-1.5 rounded-full bg-sky-500 shrink-0" />
           <span>En tránsito</span>
         </span>
       );
     case "FAILED":
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-rose-50 text-rose-700 border-0 shadow-none shrink-0">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-medium bg-rose-50 text-rose-700 border-0 shadow-none shrink-0">
           <span className="size-1.5 rounded-full bg-rose-500 shrink-0" />
           <span>Fallida</span>
         </span>
@@ -65,7 +117,7 @@ function StopStatusBadge({ status }: { status: AssignmentStopStatus }) {
     case "PENDING":
     default:
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-slate-200/80 text-slate-600 border-0 shadow-none shrink-0">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-medium bg-slate-200/80 text-slate-600 border-0 shadow-none shrink-0">
           <span className="size-1.5 rounded-full bg-slate-400 shrink-0" />
           <span>Pendiente</span>
         </span>
@@ -79,6 +131,7 @@ export function TechnicianStopsList({
   onSelectStop,
   showHeader = true,
   activeFilter,
+  transitionDirection = 1,
   className = "",
 }: TechnicianStopsListProps) {
   if (stops.length === 0) {
@@ -154,26 +207,26 @@ export function TechnicianStopsList({
         <div className="flex items-center gap-2">
           <span
             className={cn(
-              "size-6 rounded-full font-bold text-[11px] flex items-center justify-center shrink-0 transition-colors",
+              "size-6 rounded-full font-semibold text-[11px] flex items-center justify-center shrink-0 transition-colors",
               isSelected ? "bg-blue-600 text-white" : "bg-[#0e4dcb] text-white"
             )}
           >
             {stop.orderIndex}
           </span>
-          <span className="text-[11px] font-bold text-slate-500 font-mono tracking-tight">
+          <span className="text-[11px] font-medium text-slate-500 font-mono tracking-tight">
             Código #{stop.fixedCode ?? "S/C"}
           </span>
         </div>
 
         {/* 2. Nombre del cliente y badge de estado a la derecha */}
         <div className="flex items-start justify-between gap-2.5">
-          <h6 className="text-xs sm:text-[13px] font-bold text-slate-900 leading-snug line-clamp-2 break-words flex-1 min-w-0">
+          <h6 className="text-xs sm:text-[13px] font-semibold text-slate-900 leading-snug line-clamp-2 break-words flex-1 min-w-0">
             {stop.name || "Sin titular registrado"}
           </h6>
           <div className="shrink-0 pt-0.5 flex flex-col items-end gap-1">
             <StopStatusBadge status={stop.status} />
             {stop.pendingSync && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200/80 shadow-none shrink-0">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200/80 shadow-none shrink-0">
                 <CloudOff className="size-3 shrink-0" />
                 <span>Pendiente de sincronizar</span>
               </span>
@@ -186,10 +239,10 @@ export function TechnicianStopsList({
           <div className="flex items-center gap-2 bg-white/80 rounded-xl px-2.5 py-1.5 border-0 shadow-none">
             <Calendar className="size-3.5 sm:size-4 text-slate-400 shrink-0" />
             <div className="flex items-baseline gap-1.5 min-w-0">
-              <span className="text-[11px] sm:text-xs text-slate-500 font-medium">
+              <span className="text-[11px] sm:text-xs text-slate-500 font-normal">
                 {llegadaLabel}
               </span>
-              <span className="text-xs sm:text-[13px] font-bold text-slate-800 font-mono truncate">
+              <span className="text-xs sm:text-[13px] font-semibold text-slate-800 font-mono truncate">
                 {llegadaText}
               </span>
             </div>
@@ -198,10 +251,10 @@ export function TechnicianStopsList({
           <div className="flex items-center gap-2 bg-white/80 rounded-xl px-2.5 py-1.5 border-0 shadow-none">
             <CheckCircle2 className="size-3.5 sm:size-4 text-emerald-600/90 shrink-0" />
             <div className="flex items-baseline gap-1.5 min-w-0">
-              <span className="text-[11px] sm:text-xs text-slate-500 font-medium">
+              <span className="text-[11px] sm:text-xs text-slate-500 font-normal">
                 Fin:
               </span>
-              <span className="text-xs sm:text-[13px] font-bold text-slate-800 font-mono truncate">
+              <span className="text-xs sm:text-[13px] font-semibold text-slate-800 font-mono truncate">
                 {completadoText}
               </span>
             </div>
@@ -228,28 +281,48 @@ export function TechnicianStopsList({
       emptySubtext = "Aún no se han completado paradas con éxito.";
     }
 
-    if (filteredList.length === 0) {
-      return (
-        <div
-          className={cn(
-            "flex flex-col items-center justify-center py-10 px-4 text-center rounded-2xl bg-slate-50 border-0 select-none",
-            className
-          )}
-        >
-          <div className="size-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
-            <Inbox className="size-6 stroke-[1.8]" />
-          </div>
-          <p className="text-xs font-semibold text-slate-600">
-            No hay paradas en este estado
-          </p>
-          <p className="text-[11px] text-slate-400 mt-0.5">{emptySubtext}</p>
-        </div>
-      );
-    }
-
     return (
-      <div className={cn("pt-1 space-y-2.5 shrink-0 flex flex-col", className)}>
-        {filteredList.map(renderStopItem)}
+      <div className="overflow-x-clip">
+        <AnimatePresence mode="wait" initial={false} custom={transitionDirection}>
+          {filteredList.length === 0 ? (
+            <motion.div
+              key={`${activeFilter}-empty`}
+              custom={transitionDirection}
+              variants={filteredListVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className={cn(
+                "flex flex-col items-center justify-center py-10 px-4 text-center rounded-2xl bg-slate-50 border-0 select-none",
+                className
+              )}
+            >
+              <div className="size-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
+                <Inbox className="size-6 stroke-[1.8]" />
+              </div>
+              <p className="text-xs font-medium text-slate-600">
+                No hay paradas en este estado
+              </p>
+              <p className="text-[11px] text-slate-400 mt-0.5">{emptySubtext}</p>
+            </motion.div>
+          ) : (
+            <motion.div
+              key={`${activeFilter}-list`}
+              custom={transitionDirection}
+              variants={filteredListVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className={cn("pt-1 space-y-2.5 shrink-0 flex flex-col", className)}
+            >
+              {filteredList.map((stop) => (
+                <motion.div key={stop.id} variants={filteredStopItemVariants}>
+                  {renderStopItem(stop)}
+                </motion.div>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     );
   }
@@ -259,10 +332,10 @@ export function TechnicianStopsList({
       {/* Cabecera general opcional */}
       {showHeader && (
         <div className="flex items-center justify-between px-0.5 shrink-0">
-          <h5 className="text-xs font-bold text-slate-800 tracking-tight">
+          <h5 className="text-xs font-semibold text-slate-800 tracking-tight">
             Detalle de paradas
           </h5>
-          <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
+          <span className="text-[11px] font-medium text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
             {stops.length} {stops.length === 1 ? "parada" : "paradas"}
           </span>
         </div>
@@ -273,17 +346,17 @@ export function TechnicianStopsList({
         <div className="flex items-center justify-between px-0.5 shrink-0">
           <div className="flex items-center gap-2">
             <span className="size-2 rounded-full bg-amber-500 shrink-0" />
-            <h6 className="text-xs font-bold text-slate-800 tracking-tight">
+            <h6 className="text-xs font-semibold text-slate-800 tracking-tight">
               Pendientes
             </h6>
           </div>
-          <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+          <span className="text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
             {pendingStops.length} {pendingStops.length === 1 ? "parada" : "paradas"}
           </span>
         </div>
 
         {pendingStops.length === 0 ? (
-          <div className="text-center py-4 px-3 bg-slate-50/80 rounded-2xl text-xs text-slate-400 font-medium border-0">
+          <div className="text-center py-4 px-3 bg-slate-50/80 rounded-2xl text-xs text-slate-400 font-normal border-0">
             No hay paradas pendientes en esta ruta.
           </div>
         ) : (
@@ -298,17 +371,17 @@ export function TechnicianStopsList({
         <div className="flex items-center justify-between px-0.5 shrink-0">
           <div className="flex items-center gap-2">
             <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
-            <h6 className="text-xs font-bold text-slate-800 tracking-tight">
+            <h6 className="text-xs font-semibold text-slate-800 tracking-tight">
               Finalizadas
             </h6>
           </div>
-          <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+          <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
             {finishedStops.length} {finishedStops.length === 1 ? "parada" : "paradas"}
           </span>
         </div>
 
         {finishedStops.length === 0 ? (
-          <div className="text-center py-4 px-3 bg-slate-50/80 rounded-2xl text-xs text-slate-400 font-medium border-0">
+          <div className="text-center py-4 px-3 bg-slate-50/80 rounded-2xl text-xs text-slate-400 font-normal border-0">
             Aún no se han completado paradas.
           </div>
         ) : (

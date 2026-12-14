@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Spinner } from "@/components/ui/spinner";
 import { RouteCreationWizardCard } from "../elements/create/route-creation-wizard-card";
@@ -30,6 +30,39 @@ const RouteCreationMapDynamic = dynamic(
   }
 );
 
+const MOBILE_SHEET_AUTO_OPEN_DELAY_MS = 750;
+
+/**
+ * Abre automáticamente el bottom sheet en móviles y tablets (< 1024px) poco después
+ * de fijar un punto en el mapa, dando tiempo breve para visualizar el nuevo marcador.
+ */
+function useAutoOpenMobileSheetOnPick<T>(
+  isStepActive: boolean,
+  pickedValue: T | null,
+  onOpen: () => void
+) {
+  const prevValueRef = useRef<T | null>(pickedValue);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    if (isStepActive && pickedValue && pickedValue !== prevValueRef.current) {
+      const isMobileOrTablet =
+        typeof window !== "undefined" && window.innerWidth < 1024;
+      if (isMobileOrTablet) {
+        timer = setTimeout(onOpen, MOBILE_SHEET_AUTO_OPEN_DELAY_MS);
+      }
+    }
+    prevValueRef.current = pickedValue;
+
+    return () => {
+      if (timer) {
+        clearTimeout(timer);
+      }
+    };
+  }, [isStepActive, pickedValue, onOpen]);
+}
+
 function RouteCreationInner() {
   const {
     currentStep,
@@ -40,61 +73,21 @@ function RouteCreationInner() {
   } = useRouteCreationWizard();
   const [isWizardSheetOpen, setIsWizardSheetOpen] = useState(false);
 
-  // Auto-apertura con delay de 2 segundos del bottom sheet móvil al fijar el punto de partida (Paso 4)
-  // Exclusivo para móviles y tablets (< 1024px); en escritorio NUNCA se abre el bottom sheet.
-  const prevStartingPointRef = useRef(startingPoint);
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
+  const handleOpenWizard = useCallback(() => {
+    setIsWizardSheetOpen(true);
+  }, []);
 
-    if (
-      currentStep === RouteWizardStep.STARTING_POINT &&
-      startingPoint &&
-      startingPoint !== prevStartingPointRef.current
-    ) {
-      const isMobileOrTablet =
-        typeof window !== "undefined" && window.innerWidth < 1024;
-      if (isMobileOrTablet) {
-        timer = setTimeout(() => {
-          setIsWizardSheetOpen(true);
-        }, 2000);
-      }
-    }
-    prevStartingPointRef.current = startingPoint;
-
-    return () => {
-      if (timer) {
-        clearTimeout(timer);
-      }
-    };
-  }, [currentStep, startingPoint]);
-
-  // Auto-apertura con delay de 1.5 segundos del bottom sheet móvil al marcar el centro del área (Paso 5)
-  // Permite apreciar el marcador central y la circunferencia en el mapa antes de ajustar el slider.
-  const prevAreaCenterRef = useRef(areaCenter);
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    if (
-      currentStep === RouteWizardStep.AREA_SELECTION &&
-      areaCenter &&
-      areaCenter !== prevAreaCenterRef.current
-    ) {
-      const isMobileOrTablet =
-        typeof window !== "undefined" && window.innerWidth < 1024;
-      if (isMobileOrTablet) {
-        timer = setTimeout(() => {
-          setIsWizardSheetOpen(true);
-        }, 1500);
-      }
-    }
-    prevAreaCenterRef.current = areaCenter;
-
-    return () => {
-      if (timer) {
-        clearTimeout(timer);
-      }
-    };
-  }, [currentStep, areaCenter]);
+  // Auto-apertura rápida en móviles/tablets tras marcar el Punto de Partida (Paso 4) o Centro de Área (Paso 5)
+  useAutoOpenMobileSheetOnPick(
+    currentStep === RouteWizardStep.STARTING_POINT,
+    startingPoint,
+    handleOpenWizard
+  );
+  useAutoOpenMobileSheetOnPick(
+    currentStep === RouteWizardStep.AREA_SELECTION,
+    areaCenter,
+    handleOpenWizard
+  );
 
   // Auto-cierre del bottom sheet en móviles y tablets al completar el cálculo de rutas (Paso 6)
   // Permite apreciar el trazado de las rutas en el mapa sin obstrucciones.
@@ -127,10 +120,6 @@ function RouteCreationInner() {
     window.addEventListener("minimize-wizard-sheet", handleMinimize);
     return () => window.removeEventListener("minimize-wizard-sheet", handleMinimize);
   }, []);
-
-  const handleOpenWizard = () => {
-    setIsWizardSheetOpen(true);
-  };
 
   return (
     <div className="relative w-full h-full overflow-hidden select-none touch-none overscroll-none bg-slate-100">

@@ -179,6 +179,7 @@ export function AssignmentDetailView({ assignmentId }: AssignmentDetailViewProps
         <AssignmentDetailMapDynamic
           assignmentId={assignment.id}
           assignmentStatus={assignment.status}
+          viewerRole="ADMIN"
           startLatitude={assignment.startLatitude}
           startLongitude={assignment.startLongitude}
           stops={assignment.stops}

@@ -49,24 +49,24 @@ export function TechnicianActiveStopCard({
 
       {/* 2. Textos y metadata central */}
       <div className="flex-1 min-w-0 space-y-0.5">
-        <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/80 block truncate">
+        <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-white/80 block truncate">
           {eyebrow}
         </span>
 
         {phase !== "ALL_COMPLETED" ? (
           <>
-            <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-white/90 font-mono font-medium truncate">
+            <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-white/90 font-mono font-normal truncate">
               <span>Parada #{orderIndex ?? "--"}</span>
               <span>•</span>
               <span>Código #{fixedCode ?? "S/C"}</span>
             </div>
-            <h4 className="text-xs sm:text-sm font-bold text-white truncate leading-snug">
+            <h4 className="text-xs sm:text-sm font-semibold text-white truncate leading-snug">
               {clientName || "Sin titular registrado"}
             </h4>
           </>
         ) : (
           <div className="space-y-0.5">
-            <h4 className="text-xs sm:text-sm font-bold text-white leading-snug truncate">
+            <h4 className="text-xs sm:text-sm font-semibold text-white leading-snug truncate">
               Asignación completada
             </h4>
             <p className="text-[11px] text-white/85 truncate">
@@ -84,7 +84,7 @@ export function TechnicianActiveStopCard({
             type="button"
             disabled={isSubmitting}
             onClick={() => onStartTransit(stop.id, stop.latitude, stop.longitude)}
-            className="h-9 px-3.5 sm:px-4 rounded-full bg-white text-blue-700 hover:bg-white/90 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-none active:scale-95 transition-all cursor-pointer border-0 disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
+            className="h-9 px-3.5 sm:px-4 rounded-full bg-white text-blue-700 hover:bg-white/90 font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-none active:scale-95 transition-all cursor-pointer border-0 disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
           >
             {isSubmitting ? (
               <Loader2 className="size-3.5 animate-spin" />
@@ -116,7 +116,7 @@ export function TechnicianActiveStopCard({
               type="button"
               disabled={isSubmitting}
               onClick={() => onArrive(stop.id)}
-              className="h-9 px-3 sm:px-3.5 rounded-full bg-white text-blue-700 hover:bg-white/90 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-none active:scale-95 transition cursor-pointer border-0 disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
+              className="h-9 px-3 sm:px-3.5 rounded-full bg-white text-blue-700 hover:bg-white/90 font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-none active:scale-95 transition cursor-pointer border-0 disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
             >
               {isSubmitting ? (
                 <Loader2 className="size-3.5 animate-spin" />
@@ -134,7 +134,7 @@ export function TechnicianActiveStopCard({
             type="button"
             disabled={isSubmitting}
             onClick={() => onFinalize(stop)}
-            className="h-9 px-3.5 sm:px-4 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-none active:scale-95 transition-all cursor-pointer border-0 disabled:opacity-60 shrink-0"
+            className="h-9 px-3.5 sm:px-4 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-none active:scale-95 transition-all cursor-pointer border-0 disabled:opacity-60 shrink-0"
           >
             <CheckCircle2 className="size-3.5 stroke-[2.2]" />
             <span>Finalizar</span>

@@ -155,6 +155,10 @@ export function useAssignmentDetail(assignmentId: string) {
     setSelectedStopId((current) => (current === stop.id ? null : stop.id));
   }, []);
 
+  const focusStopById = useCallback((stopId: string) => {
+    setSelectedStopId(stopId);
+  }, []);
+
   const clearSelectedStop = useCallback(() => {
     setSelectedStopId(null);
   }, []);
@@ -177,6 +181,7 @@ export function useAssignmentDetail(assignmentId: string) {
     isNotFound,
     selectedStop,
     selectStop,
+    focusStopById,
     clearSelectedStop,
     refetch,
     updateAssignmentLocally,

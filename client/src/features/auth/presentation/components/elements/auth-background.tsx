@@ -3,9 +3,13 @@ import Image from "next/image";
 export function AuthBackground() {
   return (
     <div
-      className="fixed inset-0 w-full h-full pointer-events-none overflow-hidden select-none z-0 bg-[#0e4dcb] bg-gradient-to-br from-[#0e4dcb] via-[#1660dc] to-[#2d83f3]"
+      className="fixed inset-0 w-full h-full pointer-events-none overflow-hidden select-none z-0 bg-[#0e4dcb] bg-gradient-to-r from-[#0b3fa8] via-[#1866e8] to-[#389bff] lg:bg-gradient-to-br lg:from-[#0e4dcb] lg:via-[#1660dc] lg:to-[#2d83f3]"
       aria-hidden="true"
     >
+      {/* ── Acentos de degradado reforzados en la franja superior móvil (< lg) ── */}
+      <div className="lg:hidden absolute -top-16 -left-16 w-64 h-64 rounded-full bg-[#082f82]/55 blur-3xl" />
+      <div className="lg:hidden absolute -top-12 -right-10 w-72 h-72 rounded-full bg-[#52b6ff]/45 blur-3xl" />
+
       {/* ── Resplandores Radiales con Acentos de la Cabecera ─────────────────── */}
       <div className="absolute -top-24 -left-24 w-[520px] h-[520px] rounded-full bg-[#1c6ee7]/30 blur-3xl" />
       <div className="absolute top-1/4 left-1/3 w-[600px] h-[600px] rounded-full bg-[#3392f9]/25 blur-3xl" />

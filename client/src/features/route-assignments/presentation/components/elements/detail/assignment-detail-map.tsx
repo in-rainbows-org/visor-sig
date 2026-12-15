@@ -208,8 +208,12 @@ function MapController({
 
   // Enfocar parada seleccionada al hacer clic con compensación lateral en escritorio
   // o compensación 20% hacia arriba en móviles para no quedar tapada por el card inferior
+  const selectedStopId = selectedStop?.id ?? null;
+  const selectedStopLat = selectedStop?.latitude ?? null;
+  const selectedStopLng = selectedStop?.longitude ?? null;
+
   useEffect(() => {
-    if (!selectedStop?.latitude || !selectedStop?.longitude) return;
+    if (!selectedStopId || selectedStopLat === null || selectedStopLng === null) return;
 
     const isDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
     const pixelOffsetX = isDesktop ? 240 : 0;
@@ -221,8 +225,8 @@ function MapController({
     try {
       const center = getOffsetCenter(
         map,
-        selectedStop.latitude,
-        selectedStop.longitude,
+        selectedStopLat,
+        selectedStopLng,
         targetZoom,
         pixelOffsetX,
         pixelOffsetY
@@ -232,12 +236,12 @@ function MapController({
         duration: 0.8,
       });
     } catch {
-      map.flyTo([selectedStop.latitude, selectedStop.longitude], targetZoom, {
+      map.flyTo([selectedStopLat, selectedStopLng], targetZoom, {
         animate: true,
         duration: 0.8,
       });
     }
-  }, [selectedStop, map]);
+  }, [selectedStopId, selectedStopLat, selectedStopLng, map]);
 
   return null;
 }

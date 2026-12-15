@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { appToast } from "@/features/shared/presentation/components/notifications/toast";
 import type { OfflineSyncState } from "../../domain/entities/offline-sync.entity";
 import { offlineSyncQueue } from "../../infrastructure/offline/offline-sync-queue";
 
@@ -148,13 +147,6 @@ export function useOfflineSync() {
       } else if (event.type === "BATCH_COMPLETED") {
         retryAttemptRef.current = 0;
         clearRetryTimer();
-        if ((event.syncedCount ?? 0) > 0) {
-          const count = event.syncedCount ?? 0;
-          appToast.success(
-            "Sincronización completada",
-            `${count} ${count === 1 ? "operación sincronizada" : "operaciones sincronizadas"} con el servidor.`
-          );
-        }
       } else if (event.type === "SYNC_PAUSED" && event.pendingCount > 0 && navigator.onLine) {
         scheduleBackoffRetry();
       }

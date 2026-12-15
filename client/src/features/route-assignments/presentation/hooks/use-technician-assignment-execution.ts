@@ -83,10 +83,6 @@ export function useTechnicianAssignmentExecution({
     try {
       if (isOffline) {
         await applyLocalStart(now, true);
-        appToast.info(
-          "Asignación iniciada sin conexión",
-          "Se sincronizará automáticamente al recuperar internet."
-        );
         return true;
       }
 
@@ -94,10 +90,6 @@ export function useTechnicianAssignmentExecution({
       if (!res.ok) {
         if (isNetworkOrTransientError(res.statusCode)) {
           await applyLocalStart(now, true);
-          appToast.info(
-            "Asignación iniciada sin conexión",
-            "Guardado localmente; se enviará al recuperar señal."
-          );
           return true;
         }
         const message = res.errors?.[0] || "No se pudo iniciar la asignación.";
@@ -107,15 +99,10 @@ export function useTechnicianAssignmentExecution({
       }
 
       await applyLocalStart(now, false);
-      appToast.success("Asignación iniciada", "Puedes comenzar con las paradas de la ruta.");
       await refetch?.();
       return true;
     } catch {
       await applyLocalStart(now, true);
-      appToast.info(
-        "Asignación iniciada sin conexión",
-        "Guardado localmente para sincronizar al recuperar señal."
-      );
       return true;
     } finally {
       setIsSubmitting(false);
@@ -158,7 +145,6 @@ export function useTechnicianAssignmentExecution({
       try {
         if (isOffline) {
           applyLocalTransit();
-          appToast.info("En camino (Modo sin conexión)", "Progreso guardado en el dispositivo.");
           return true;
         }
 
@@ -166,7 +152,6 @@ export function useTechnicianAssignmentExecution({
         if (!res.ok) {
           if (isNetworkOrTransientError(res.statusCode)) {
             applyLocalTransit();
-            appToast.info("En camino (Sin señal)", "Estado actualizado localmente.");
             return true;
           }
           const message = res.errors?.[0] || "No se pudo iniciar el traslado a la parada.";
@@ -176,12 +161,10 @@ export function useTechnicianAssignmentExecution({
         }
 
         applyLocalTransit();
-        appToast.success("En camino", "Navegación abierta en Google Maps.");
         await refetch?.();
         return true;
       } catch {
         applyLocalTransit();
-        appToast.info("En camino (Sin señal)", "Estado actualizado localmente.");
         return true;
       } finally {
         setIsSubmitting(false);
@@ -223,7 +206,6 @@ export function useTechnicianAssignmentExecution({
       try {
         if (isOffline) {
           applyLocalArrive();
-          appToast.info("Arribo registrado localmente", "Puedes finalizar la parada sin conexión.");
           return true;
         }
 
@@ -231,7 +213,6 @@ export function useTechnicianAssignmentExecution({
         if (!res.ok) {
           if (isNetworkOrTransientError(res.statusCode)) {
             applyLocalArrive();
-            appToast.info("Arribo registrado sin señal", "Puedes finalizar la parada normalmente.");
             return true;
           }
           const message = res.errors?.[0] || "No se pudo registrar el arribo.";
@@ -241,12 +222,10 @@ export function useTechnicianAssignmentExecution({
         }
 
         applyLocalArrive();
-        appToast.success("Arribo registrado", "Ahora puedes realizar la inspección y finalizar la parada.");
         await refetch?.();
         return true;
       } catch {
         applyLocalArrive();
-        appToast.info("Arribo registrado sin señal", "Puedes finalizar la parada normalmente.");
         return true;
       } finally {
         setIsSubmitting(false);

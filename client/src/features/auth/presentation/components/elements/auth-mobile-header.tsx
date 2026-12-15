@@ -15,7 +15,7 @@ export function AuthMobileHeader({
   return (
     <div
       className={cn(
-        "lg:hidden w-full pt-5 pb-1.5 px-6 sm:pt-7 sm:pb-3 sm:px-10 max-w-md sm:max-w-lg mx-auto flex flex-col justify-center select-none z-10",
+        "lg:hidden w-full pt-7 pb-6 px-6 sm:pt-9 sm:pb-8 sm:px-10 max-w-md sm:max-w-lg mx-auto flex flex-col justify-center select-none z-10",
         className
       )}
       data-purpose="auth-mobile-header"

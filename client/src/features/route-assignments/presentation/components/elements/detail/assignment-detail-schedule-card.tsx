@@ -7,6 +7,7 @@ import type { AssignmentDetail } from "@/features/route-assignments/domain/entit
 
 export interface AssignmentDetailScheduleCardProps {
   assignment: AssignmentDetail;
+  embedded?: boolean;
   className?: string;
 }
 
@@ -85,12 +86,15 @@ function ScheduleItem({
 
 export function AssignmentDetailScheduleCard({
   assignment,
+  embedded = false,
   className = "",
 }: AssignmentDetailScheduleCardProps) {
   return (
     <div
       className={cn(
-        "hidden lg:flex absolute top-[93px] right-4 xl:right-6 z-[1000] pointer-events-auto select-none bg-white rounded-3xl p-2 xl:p-3 border-0 shadow-none items-center gap-1.5 xl:gap-2.5 max-w-[calc(100vw-510px)] xl:max-w-[calc(100vw-560px)] 2xl:max-w-none",
+        embedded
+          ? "flex pointer-events-auto select-none bg-white rounded-3xl p-2 xl:p-3 border-0 shadow-none items-center gap-1.5 xl:gap-2.5 max-w-full"
+          : "hidden lg:flex absolute top-[93px] right-4 xl:right-6 z-[1000] pointer-events-auto select-none bg-white rounded-3xl p-2 xl:p-3 border-0 shadow-none items-center gap-1.5 xl:gap-2.5 max-w-[calc(100vw-510px)] xl:max-w-[calc(100vw-560px)] 2xl:max-w-none",
         className
       )}
     >
@@ -104,12 +108,14 @@ export function AssignmentDetailScheduleCard({
       <ScheduleItem
         label="Inicio de ruta"
         value={formatTime(assignment.startedAt)}
+        imageSrc="/assignment-route/start_at.webp"
       />
 
       {/* 3. Hora de Fin de Ruta */}
       <ScheduleItem
         label="Fin de ruta"
         value={formatTime(assignment.completedAt)}
+        imageSrc="/assignment-route/end_at.webp"
       />
     </div>
   );

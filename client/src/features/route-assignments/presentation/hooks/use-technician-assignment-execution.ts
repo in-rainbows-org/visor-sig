@@ -23,7 +23,7 @@ export interface UseTechnicianAssignmentExecutionProps {
 }
 
 export function openGoogleMapsNavigation(latitude: number, longitude: number): void {
-  const url = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving`;
+  const url = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}&travelmode=driving&dir_action=navigate`;
   window.open(url, "_blank", "noopener,noreferrer");
 }
 

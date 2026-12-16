@@ -28,6 +28,9 @@ class Assignment:
         started_at: datetime | None = None,
         completed_at: datetime | None = None,
         is_active: bool = True,
+        coverage_center_lat: float | None = None,
+        coverage_center_lng: float | None = None,
+        coverage_radius_meters: float | None = None,
     ) -> None:
         self.id = id
         self.technician_id = technician_id
@@ -41,6 +44,9 @@ class Assignment:
         self.started_at = started_at
         self.completed_at = completed_at
         self.is_active = is_active
+        self.coverage_center_lat = coverage_center_lat
+        self.coverage_center_lng = coverage_center_lng
+        self.coverage_radius_meters = coverage_radius_meters
 
     @classmethod
     def create(
@@ -53,6 +59,9 @@ class Assignment:
         start_longitude: float,
         total_stops: int,
         total_distance_km: float,
+        coverage_center_lat: float | None = None,
+        coverage_center_lng: float | None = None,
+        coverage_radius_meters: float | None = None,
     ) -> Assignment:
         """Fábrica de negocio: genera identificador UUID y fija estado inicial ASSIGNED."""
         return cls(
@@ -68,6 +77,9 @@ class Assignment:
             started_at=None,
             completed_at=None,
             is_active=True,
+            coverage_center_lat=coverage_center_lat,
+            coverage_center_lng=coverage_center_lng,
+            coverage_radius_meters=coverage_radius_meters,
         )
 
     def start(self, now: datetime) -> None:

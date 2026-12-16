@@ -7,10 +7,13 @@ import type {
 import {
   apiRequestData,
   apiRequestFormData,
-  apiRequestFormStatus,
   apiRequestMaybeData,
   apiRequestStatus,
 } from "@/features/shared/infrastructure/http/api-client";
+import type {
+  AssignmentCoverageFilter,
+  WeeklyAssignmentCoverage,
+} from "../../domain/entities/assignment-coverage.entity";
 import type { AssignmentDetail } from "../../domain/entities/assignment-detail.entity";
 import type { CompleteStopInput, CompletedStopResult } from "../../domain/entities/assignment-execution.entity";
 import type {
@@ -25,8 +28,10 @@ import type {
   CreatedAssignmentResult,
   RouteAssignmentRepository,
 } from "../../domain/repositories/route-assignment.repository";
+import { assignmentCoverageMapper } from "../mappers/assignment-coverage.mapper";
 import { AssignmentDetailMapper } from "../mappers/assignment-detail.mapper";
 import { routeAssignmentMapper } from "../mappers/route-assignment.mapper";
+import { weeklyAssignmentCoverageReadSchema } from "../schemas/assignment-coverage.schemas";
 import {
   assignmentDetailReadSchema,
   completedAssignmentStopReadSchema,
@@ -113,6 +118,27 @@ export class RouteAssignmentRepositoryImpl implements RouteAssignmentRepository 
         status: data.status,
         scheduledDate: data.scheduled_date,
       }),
+    });
+  }
+
+  async getAssignmentsCoverage(
+    filter?: AssignmentCoverageFilter
+  ): Promise<ApiResult<WeeklyAssignmentCoverage>> {
+    const url = new URL(`${this.baseUrl}/assignments/coverage`);
+
+    if (filter?.scheduledDateFrom && filter.scheduledDateFrom.trim().length > 0) {
+      url.searchParams.set("scheduled_date_from", filter.scheduledDateFrom.trim());
+    }
+    if (filter?.scheduledDateTo && filter.scheduledDateTo.trim().length > 0) {
+      url.searchParams.set("scheduled_date_to", filter.scheduledDateTo.trim());
+    }
+
+    return apiRequestData({
+      url: url.toString(),
+      method: "GET",
+      responseSchema: weeklyAssignmentCoverageReadSchema,
+      fallbackMessage: "No se pudo obtener la cobertura semanal de asignaciones.",
+      mapData: (data) => assignmentCoverageMapper.toWeeklyCoverage(data),
     });
   }
 

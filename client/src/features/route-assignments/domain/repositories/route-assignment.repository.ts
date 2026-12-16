@@ -3,6 +3,10 @@ import type {
   ApiMaybeResult,
   ApiResult,
 } from "@/features/shared/domain/types/api-results";
+import type {
+  AssignmentCoverageFilter,
+  WeeklyAssignmentCoverage,
+} from "../entities/assignment-coverage.entity";
 import type { AssignmentDetail } from "../entities/assignment-detail.entity";
 import type { CompleteStopInput, CompletedStopResult } from "../entities/assignment-execution.entity";
 import type {
@@ -39,6 +43,9 @@ export type CreateAssignmentRequestParams = {
   startLatitude: number;
   startLongitude: number;
   totalDistanceKm: number;
+  coverageCenterLat?: number | null;
+  coverageCenterLng?: number | null;
+  coverageRadiusMeters?: number | null;
   stops: CreateAssignmentStopParams[];
 };
 
@@ -69,6 +76,13 @@ export interface RouteAssignmentRepository {
    * Crea y persiste atómicamente una asignación de ruta con sus paradas.
    */
   createAssignment(params: CreateAssignmentRequestParams): Promise<ApiResult<CreatedAssignmentResult>>;
+
+  /**
+   * Obtiene el listado de áreas de cobertura de asignaciones para la semana actual o un rango dado.
+   */
+  getAssignmentsCoverage(
+    filter?: AssignmentCoverageFilter
+  ): Promise<ApiResult<WeeklyAssignmentCoverage>>;
 
   /**
    * Obtiene el detalle integral de una asignación específica por su ID.

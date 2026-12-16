@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import { Plus, Inbox, RotateCcw, AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Map, Inbox, RotateCcw, AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { RouteAssignment } from "../../../../domain/entities/route-assignment.entity";
 import {
@@ -35,7 +35,6 @@ export function RouteHistorySection({
   workers,
   totalCount = assignments.length,
   currentPage = 1,
-  pageSize = 10,
   totalPages = 1,
   isLoading = false,
   error = null,
@@ -52,7 +51,10 @@ export function RouteHistorySection({
 
   const isConnected = Boolean(externalOnApplyFilter);
 
-  const filter = isConnected ? (externalFilterValues || {}) : localFilter;
+  const filter = useMemo(
+    () => (isConnected ? externalFilterValues || {} : localFilter),
+    [isConnected, externalFilterValues, localFilter]
+  );
   const hasActiveFilters = isConnected
     ? Boolean(externalHasActiveFilters)
     : Boolean(localFilter.workerId || localFilter.startDate || localFilter.endDate);
@@ -93,30 +95,43 @@ export function RouteHistorySection({
   }, [assignments, filter, isConnected]);
 
   // Efecto de desvanecido dinámico en scroll para dispositivos móviles
-  const [scrollFade, setScrollFade] = useState<{
+  const [scrollFadeState, setScrollFadeState] = useState<{
+    count: number;
     canScrollUp: boolean;
     canScrollDown: boolean;
   }>({
+    count: displayedAssignments.length,
     canScrollUp: false,
-    canScrollDown: true,
+    canScrollDown: displayedAssignments.length > 3,
   });
+
+  const scrollFade = useMemo(
+    () =>
+      scrollFadeState.count === displayedAssignments.length
+        ? scrollFadeState
+        : {
+            canScrollUp: false,
+            canScrollDown: displayedAssignments.length > 3,
+          },
+    [scrollFadeState, displayedAssignments.length]
+  );
 
   const handleMobileScroll = (e: React.UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
     const canScrollUp = el.scrollTop > 8;
     const canScrollDown = el.scrollTop + el.clientHeight < el.scrollHeight - 8;
-    setScrollFade((prev) => {
-      if (prev.canScrollUp === canScrollUp && prev.canScrollDown === canScrollDown) {
+    const count = displayedAssignments.length;
+    setScrollFadeState((prev) => {
+      if (
+        prev.count === count &&
+        prev.canScrollUp === canScrollUp &&
+        prev.canScrollDown === canScrollDown
+      ) {
         return prev;
       }
-      return { canScrollUp, canScrollDown };
+      return { count, canScrollUp, canScrollDown };
     });
   };
-
-  useEffect(() => {
-    const canScrollDown = displayedAssignments.length > 3;
-    setScrollFade({ canScrollUp: false, canScrollDown });
-  }, [displayedAssignments.length]);
 
   const mobileMaskStyle = useMemo<React.CSSProperties>(() => {
     const { canScrollUp, canScrollDown } = scrollFade;
@@ -162,13 +177,23 @@ export function RouteHistorySection({
           )}
         </div>
 
-        <Link
-          href="/asignacion-rutas/nueva-asignacion"
-          className="w-full sm:w-auto h-11 rounded-full bg-gradient-to-r from-[#0e4dcb] via-[#1a66e5] to-[#2579f6] text-white hover:opacity-95 active:scale-[0.98] border-0 shadow-none font-semibold text-xs sm:text-sm px-5 gap-2 shrink-0 select-none flex items-center justify-center transition-all cursor-pointer"
-        >
-          <Plus className="size-4 stroke-[2.5]" />
-          <span>Nueva asignación</span>
-        </Link>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+          <Link
+            href="/asignacion-rutas/cobertura"
+            className="w-full sm:w-auto h-11 rounded-full bg-white text-slate-700 hover:bg-slate-50 hover:text-[#0e4dcb] active:scale-[0.98] border border-slate-200/90 shadow-none font-semibold text-xs sm:text-sm px-5 gap-2 shrink-0 select-none flex items-center justify-center transition-all cursor-pointer"
+          >
+            <Map className="size-4 stroke-[2.2]" />
+            <span>Ver en mapa</span>
+          </Link>
+
+          <Link
+            href="/asignacion-rutas/nueva-asignacion"
+            className="w-full sm:w-auto h-11 rounded-full bg-gradient-to-r from-[#0e4dcb] via-[#1a66e5] to-[#2579f6] text-white hover:opacity-95 active:scale-[0.98] border-0 shadow-none font-semibold text-xs sm:text-sm px-5 gap-2 shrink-0 select-none flex items-center justify-center transition-all cursor-pointer"
+          >
+            <Plus className="size-4 stroke-[2.5]" />
+            <span>Nueva asignación</span>
+          </Link>
+        </div>
       </div>
 
       {/* Formulario / Tarjeta de Filtros */}

@@ -18,6 +18,10 @@ from app.modules.route_assignments.application.queries.list_assignments import (
     ListAssignmentsQuery,
     ListAssignmentsQueryHandler,
 )
+from app.modules.route_assignments.application.queries.list_assignments_coverage import (
+    ListAssignmentsCoverageQuery,
+    ListAssignmentsCoverageQueryHandler,
+)
 from app.modules.route_assignments.application.queries.list_technician_assignments import (
     ListTechnicianAssignmentsQuery,
     ListTechnicianAssignmentsQueryHandler,
@@ -47,6 +51,9 @@ from app.modules.route_assignments.application.use_cases.start_stop_transit impo
     StartStopTransitUseCase,
 )
 from app.modules.route_assignments.infrastructure.api.schemas.assignment_schemas import (
+    AssignmentCoverageItemRead,
+    AssignmentCoverageListRead,
+    AssignmentCoverageStopRead,
     AssignmentDetailRead,
     AssignmentRead,
     AssignmentStopDetailRead,
@@ -72,6 +79,9 @@ from app.modules.route_assignments.infrastructure.persistence.models.assignment_
 )
 from app.modules.route_assignments.infrastructure.api.schemas.technician_assignment_schemas import (
     TechnicianAssignmentRead,
+)
+from app.modules.route_assignments.infrastructure.persistence.readers.sqlmodel_assignment_coverage_reader import (
+    SqlModelAssignmentCoverageReader,
 )
 from app.modules.route_assignments.infrastructure.persistence.readers.sqlmodel_assignment_detail_reader import (
     SqlModelAssignmentDetailReader,
@@ -190,6 +200,9 @@ def create_assignment(
         start_latitude=request.start_latitude,
         start_longitude=request.start_longitude,
         total_distance_km=request.total_distance_km,
+        coverage_center_lat=request.coverage_center_lat,
+        coverage_center_lng=request.coverage_center_lng,
+        coverage_radius_meters=request.coverage_radius_meters,
         stops=[
             CreateAssignmentStopCommand(
                 codigo_fijo_id=s.codigo_fijo_id,
@@ -220,6 +233,9 @@ def create_assignment(
         started_at=created_assignment.started_at,
         completed_at=created_assignment.completed_at,
         created_date=created_date,
+        coverage_center_lat=created_assignment.coverage_center_lat,
+        coverage_center_lng=created_assignment.coverage_center_lng,
+        coverage_radius_meters=created_assignment.coverage_radius_meters,
     )
 
 
@@ -298,6 +314,76 @@ def list_technicians(
 
 
 @router.get(
+    "/assignments/coverage",
+    response_model=AssignmentCoverageListRead,
+    summary="Listar cobertura semanal de asignaciones con área persistida (Solo Admin)",
+)
+def list_assignments_coverage(
+    db: DBSession,
+    _: Admin,
+    scheduled_date_from: date | None = Query(
+        default=None,
+        description="Fecha inicio (YYYY-MM-DD); por defecto lunes de la semana actual",
+    ),
+    scheduled_date_to: date | None = Query(
+        default=None,
+        description="Fecha fin (YYYY-MM-DD); por defecto domingo de la semana actual",
+    ),
+) -> AssignmentCoverageListRead:
+    """Retorna asignaciones semanales no canceladas que poseen cobertura circular persistida."""
+    reader = SqlModelAssignmentCoverageReader(db)
+    handler = ListAssignmentsCoverageQueryHandler(reader)
+    query = ListAssignmentsCoverageQuery(
+        scheduled_date_from=scheduled_date_from,
+        scheduled_date_to=scheduled_date_to,
+    )
+    result = handler.execute(query)
+
+    return AssignmentCoverageListRead(
+        week_start=result.week_start,
+        week_end=result.week_end,
+        items=[
+            AssignmentCoverageItemRead(
+                id=item.id,
+                technician_id=item.technician_id,
+                technician_name=item.technician_name,
+                technician_image=item.technician_image,
+                scheduled_date=item.scheduled_date,
+                started_at=item.started_at,
+                completed_at=item.completed_at,
+                status=item.status,
+                assignment_type=item.assignment_type,
+                total_stops=item.total_stops,
+                completed_stops=item.completed_stops,
+                total_distance_km=item.total_distance_km,
+                start_latitude=item.start_latitude,
+                start_longitude=item.start_longitude,
+                coverage_center_lat=item.coverage_center_lat,
+                coverage_center_lng=item.coverage_center_lng,
+                coverage_radius_meters=item.coverage_radius_meters,
+                stops=[
+                    AssignmentCoverageStopRead(
+                        id=s.id,
+                        codigo_fijo_id=s.codigo_fijo_id,
+                        fixed_code=s.fixed_code,
+                        name=s.name,
+                        latitude=s.latitude,
+                        longitude=s.longitude,
+                        order_index=s.order_index,
+                        status=s.status,
+                        in_transit_at=s.in_transit_at,
+                        arrived_at=s.arrived_at,
+                        completed_at=s.completed_at,
+                    )
+                    for s in item.stops
+                ],
+            )
+            for item in result.items
+        ],
+    )
+
+
+@router.get(
     "/assignments/{assignment_id}",
     response_model=AssignmentDetailRead,
     summary="Obtener detalle integral de una asignación de ruta (Admin y Técnico asignado)",
@@ -342,6 +428,9 @@ def get_assignment_detail(
         start_latitude=result.start_latitude,
         start_longitude=result.start_longitude,
         completed_stops=result.completed_stops,
+        coverage_center_lat=result.coverage_center_lat,
+        coverage_center_lng=result.coverage_center_lng,
+        coverage_radius_meters=result.coverage_radius_meters,
         stops=[
             AssignmentStopDetailRead(
                 id=s.id,
@@ -466,6 +555,9 @@ async def start_assignment(
         started_at=started.started_at,
         completed_at=started.completed_at,
         created_date=created_date,
+        coverage_center_lat=started.coverage_center_lat,
+        coverage_center_lng=started.coverage_center_lng,
+        coverage_radius_meters=started.coverage_radius_meters,
     )
 
 

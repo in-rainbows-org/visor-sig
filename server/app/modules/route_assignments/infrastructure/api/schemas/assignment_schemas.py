@@ -50,6 +50,39 @@ class CreateAssignmentRequest(BaseModel):
         max_length=10,
         description="Lista de 1 a 10 paradas ordenadas de la ruta",
     )
+    coverage_center_lat: float | None = Field(
+        default=None,
+        ge=-90.0,
+        le=90.0,
+        description="Latitud del centro del área de cobertura circular",
+    )
+    coverage_center_lng: float | None = Field(
+        default=None,
+        ge=-180.0,
+        le=180.0,
+        description="Longitud del centro del área de cobertura circular",
+    )
+    coverage_radius_meters: float | None = Field(
+        default=None,
+        gt=0.0,
+        description="Radio en metros del área de cobertura circular",
+    )
+
+    @model_validator(mode="after")
+    def validate_coverage_area(self) -> Self:
+        coverage_fields = (
+            self.coverage_center_lat,
+            self.coverage_center_lng,
+            self.coverage_radius_meters,
+        )
+        provided_count = sum(value is not None for value in coverage_fields)
+        if provided_count not in (0, 3):
+            raise ValueError(
+                "Debe proporcionar los tres campos del área de cobertura "
+                "(coverage_center_lat, coverage_center_lng y coverage_radius_meters) "
+                "o omitir los tres."
+            )
+        return self
 
 
 class AssignmentRead(BaseModel):
@@ -67,6 +100,9 @@ class AssignmentRead(BaseModel):
     started_at: datetime | None
     completed_at: datetime | None
     created_date: datetime
+    coverage_center_lat: float | None = None
+    coverage_center_lng: float | None = None
+    coverage_radius_meters: float | None = None
 
 
 class AssignmentSummaryRead(BaseModel):
@@ -146,7 +182,57 @@ class AssignmentDetailRead(BaseModel):
     start_latitude: float
     start_longitude: float
     completed_stops: int
+    coverage_center_lat: float | None = None
+    coverage_center_lng: float | None = None
+    coverage_radius_meters: float | None = None
     stops: list[AssignmentStopDetailRead] = Field(default_factory=list)
+
+
+class AssignmentCoverageStopRead(BaseModel):
+    """Proyección liviana de una parada dentro de un área de cobertura semanal."""
+
+    id: UUID
+    codigo_fijo_id: UUID
+    fixed_code: int | None = None
+    name: str | None = None
+    latitude: float
+    longitude: float
+    order_index: int
+    status: str
+    in_transit_at: datetime | None = None
+    arrived_at: datetime | None = None
+    completed_at: datetime | None = None
+
+
+class AssignmentCoverageItemRead(BaseModel):
+    """Asignación con cobertura circular persistida para visualización en mapa semanal."""
+
+    id: UUID
+    technician_id: str
+    technician_name: str | None = None
+    technician_image: str | None = None
+    scheduled_date: date
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    status: str
+    assignment_type: str
+    total_stops: int
+    completed_stops: int
+    total_distance_km: float
+    start_latitude: float
+    start_longitude: float
+    coverage_center_lat: float
+    coverage_center_lng: float
+    coverage_radius_meters: float
+    stops: list[AssignmentCoverageStopRead] = Field(default_factory=list)
+
+
+class AssignmentCoverageListRead(BaseModel):
+    """Respuesta del endpoint de cobertura semanal de asignaciones."""
+
+    week_start: date
+    week_end: date
+    items: list[AssignmentCoverageItemRead] = Field(default_factory=list)
 
 
 class StopCompletionStatus(str, Enum):

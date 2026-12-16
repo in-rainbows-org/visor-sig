@@ -59,3 +59,15 @@ class AssignmentModel(BaseModel, table=True):
         sa_type=DateTime(timezone=True),
         nullable=True,
     )
+    coverage_center_lat: Optional[float] = Field(
+        default=None,
+        sa_column=Column(Float, nullable=True),
+    )
+    coverage_center_lng: Optional[float] = Field(
+        default=None,
+        sa_column=Column(Float, nullable=True),
+    )
+    coverage_radius_meters: Optional[float] = Field(
+        default=None,
+        sa_column=Column(Float, nullable=True),
+    )

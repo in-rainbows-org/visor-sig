@@ -15,6 +15,8 @@ export type AssignmentDetailStopsListProps = {
   stops: readonly AssignmentStopDetail[];
   selectedStop: AssignmentStopDetail | null;
   onSelectStop?: (stop: AssignmentStopDetail) => void;
+  showHeader?: boolean;
+  fillHeight?: boolean;
 };
 
 const STOPS_TAB_ORDER: Record<StopsFilterOption, number> = {
@@ -93,7 +95,6 @@ interface StopCardVisuals {
   readonly orderBadgeClassName: string;
   readonly codeClassName: string;
   readonly titleClassName: string;
-  readonly dividerClassName: string;
   readonly timeBoxClassName: string;
 }
 
@@ -111,7 +112,6 @@ function getStopCardVisuals(
       orderBadgeClassName: "bg-[#6d28d9] text-white",
       codeClassName: "text-[#5b21b6]/75",
       titleClassName: "text-[#2e1065]",
-      dividerClassName: "border-[#dfd2ff]/70",
       timeBoxClassName: "bg-white/80",
     };
   }
@@ -124,7 +124,6 @@ function getStopCardVisuals(
       orderBadgeClassName: "bg-amber-500 text-white",
       codeClassName: "text-amber-800/75",
       titleClassName: "text-amber-950",
-      dividerClassName: "border-amber-200/60",
       timeBoxClassName: "bg-white/80",
     };
   }
@@ -138,7 +137,6 @@ function getStopCardVisuals(
       : "bg-[#0e4dcb] text-white",
     codeClassName: "text-slate-500",
     titleClassName: "text-slate-900",
-    dividerClassName: "border-slate-200/60",
     timeBoxClassName: "bg-white/80",
   };
 }
@@ -189,6 +187,8 @@ export function AssignmentDetailStopsList({
   stops,
   selectedStop,
   onSelectStop,
+  showHeader = true,
+  fillHeight = false,
 }: AssignmentDetailStopsListProps) {
   const [activeTab, setActiveTab] = useState<StopsFilterOption>("PENDING");
   const [tabDirection, setTabDirection] = useState<number>(1);
@@ -225,12 +225,19 @@ export function AssignmentDetailStopsList({
   }
 
   return (
-    <div className="pt-1 space-y-2.5 shrink-0 flex flex-col">
-      <div className="flex items-center justify-between px-0.5 shrink-0">
-        <h5 className="text-xs font-bold text-slate-800 tracking-tight">
-          Detalle de paradas
-        </h5>
-      </div>
+    <div
+      className={cn(
+        "space-y-2.5 flex flex-col",
+        fillHeight ? "flex-1 min-h-0" : "pt-1 shrink-0"
+      )}
+    >
+      {showHeader && (
+        <div className="flex items-center justify-between px-0.5 shrink-0">
+          <h5 className="text-xs font-bold text-slate-800 tracking-tight">
+            Detalle de paradas
+          </h5>
+        </div>
+      )}
 
       {/* Switch de pestañas (Pendientes / Fallidas / Completadas) */}
       <TechnicianStopsFilterTabs
@@ -240,7 +247,12 @@ export function AssignmentDetailStopsList({
       />
 
       {/* Contenedor ampliado de paradas con scroll interno y transiciones por pestaña */}
-      <div className="min-h-[140px] max-h-[390px] overflow-y-auto overflow-x-clip pr-1 scrollbar-thin scrollbar-thumb-slate-200">
+      <div
+        className={cn(
+          "overflow-y-auto overflow-x-clip pr-1 scrollbar-thin scrollbar-thumb-slate-200 overscroll-contain",
+          fillHeight ? "flex-1 min-h-[120px]" : "min-h-[140px] max-h-[390px]"
+        )}
+      >
         <AnimatePresence mode="wait" initial={false} custom={tabDirection}>
           {filteredStops.length === 0 ? (
             <motion.div
@@ -300,52 +312,48 @@ export function AssignmentDetailStopsList({
                     <div
                       onClick={() => onSelectStop?.(stop)}
                       className={cn(
-                        "w-full rounded-2xl p-3 sm:p-3.5 border-0 shadow-none outline-none ring-0 transition-colors duration-300 cursor-pointer select-none space-y-2.5",
+                        "w-full rounded-2xl p-2.5 sm:p-3 border-0 shadow-none outline-none ring-0 transition-colors duration-300 cursor-pointer select-none space-y-2",
                         visuals.cardClassName
                       )}
                     >
-                      {/* 1. Código fijo arriba (con número de orden de parada) */}
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={cn(
-                            "size-6 rounded-full font-bold text-[11px] flex items-center justify-center shrink-0 transition-colors",
-                            visuals.orderBadgeClassName
-                          )}
-                        >
-                          {stop.orderIndex}
-                        </span>
-                        <span
-                          className={cn(
-                            "text-[11px] font-bold font-mono tracking-tight transition-colors",
-                            visuals.codeClassName
-                          )}
-                        >
-                          Código #{stop.fixedCode ?? "S/C"}
-                        </span>
-                      </div>
+                      {/* 1. Fila superior: número + código fijo a la izquierda y estado a la derecha */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={cn(
+                              "size-6 rounded-full font-bold text-[11px] flex items-center justify-center shrink-0 transition-colors",
+                              visuals.orderBadgeClassName
+                            )}
+                          >
+                            {stop.orderIndex}
+                          </span>
+                          <span
+                            className={cn(
+                              "text-[11px] font-bold font-mono tracking-tight truncate transition-colors",
+                              visuals.codeClassName
+                            )}
+                          >
+                            Código #{stop.fixedCode ?? "S/C"}
+                          </span>
+                        </div>
 
-                      {/* 2. Parte superior: Debajo el name (1 o 2 filas máx) y a la derecha el status */}
-                      <div className="flex items-start justify-between gap-2.5">
-                        <h6
-                          className={cn(
-                            "text-xs sm:text-[13px] font-bold leading-snug line-clamp-2 break-words flex-1 min-w-0 transition-colors",
-                            visuals.titleClassName
-                          )}
-                        >
-                          {stop.name || "Sin titular registrado"}
-                        </h6>
-                        <div className="shrink-0 pt-0.5">
+                        <div className="shrink-0">
                           <StopStatusBadge status={normalizedStatus} />
                         </div>
                       </div>
 
-                      {/* 3. Fila inferior: Llegada y fin en dos columnas */}
-                      <div
+                      {/* 2. Nombre del propietario */}
+                      <h6
                         className={cn(
-                          "grid grid-cols-2 gap-2 pt-2 border-t transition-colors",
-                          visuals.dividerClassName
+                          "text-xs sm:text-[13px] font-bold leading-snug line-clamp-2 break-words transition-colors",
+                          visuals.titleClassName
                         )}
                       >
+                        {stop.name || "Sin titular registrado"}
+                      </h6>
+
+                      {/* 3. Fila inferior: Llegada y fin en dos columnas (sin línea divisoria) */}
+                      <div className="grid grid-cols-2 gap-2">
                         <div
                           className={cn(
                             "flex items-center gap-2 rounded-xl px-2.5 py-1.5 border-0 shadow-none",

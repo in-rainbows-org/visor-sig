@@ -44,3 +44,6 @@ class AssignmentDetailDTO:
     completed_stops: int
     stops: tuple[AssignmentStopDetailItemDTO, ...]
     technician_id: str = ""
+    coverage_center_lat: float | None = None
+    coverage_center_lng: float | None = None
+    coverage_radius_meters: float | None = None

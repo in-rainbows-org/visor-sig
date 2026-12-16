@@ -252,6 +252,9 @@ export function RouteCreationWizardProvider({ children }: { children: ReactNode 
         startLatitude: state.startingPoint.latitude,
         startLongitude: state.startingPoint.longitude,
         totalDistanceKm: state.calculatedRoute?.totalDistanceKm ?? 0,
+        coverageCenterLat: state.areaCenter?.latitude ?? null,
+        coverageCenterLng: state.areaCenter?.longitude ?? null,
+        coverageRadiusMeters: state.areaCenter ? state.areaRadiusMeters : null,
         stops: state.cartStops.map((s) => ({
           codigoFijoId: s.fixedCodeId,
           orderIndex: s.orderIndex,
@@ -289,6 +292,8 @@ export function RouteCreationWizardProvider({ children }: { children: ReactNode 
     state.scheduledDate,
     state.serviceType,
     state.startingPoint,
+    state.areaCenter,
+    state.areaRadiusMeters,
     state.calculatedRoute,
     router,
   ]);

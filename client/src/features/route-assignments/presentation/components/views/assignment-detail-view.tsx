@@ -351,12 +351,12 @@ export function AssignmentDetailView({ assignmentId }: AssignmentDetailViewProps
         )}
       </AnimatePresence>
 
-      {/* 3. Card lateral flotante izquierdo (Escritorio - Idéntico al Wizard) */}
+      {/* 3. Cards laterales izquierdos: Resumen y Paradas (Escritorio) */}
       <AssignmentDetailCard
         assignment={assignment}
         selectedStop={selectedStop}
         onSelectStop={selectStop}
-        showScheduledDate={false}
+        showScheduledDate={true}
         headerExtra={
           assignment.status === "IN_PROGRESS" ? (
             <RealtimeConnectionBadge status={connectionStatus} />
@@ -418,11 +418,12 @@ export function AssignmentDetailView({ assignmentId }: AssignmentDetailViewProps
             </button>
           </div>
 
-          {/* Contenedor del detalle adaptado a móvil (sin botón volver interno) */}
-          <div className="flex-1 min-h-0 overflow-hidden relative bg-white flex flex-col">
+          {/* Contenedor del detalle adaptado a móvil (dos cards: Resumen y Paradas) */}
+          <div className="flex-1 min-h-0 overflow-hidden relative bg-slate-100/80 flex flex-col">
             <AssignmentDetailCard
               assignment={assignment}
               selectedStop={selectedStop}
+              layout="sheet"
               headerExtra={
                 assignment.status === "IN_PROGRESS" ? (
                   <RealtimeConnectionBadge status={connectionStatus} />
@@ -433,8 +434,7 @@ export function AssignmentDetailView({ assignmentId }: AssignmentDetailViewProps
                 setIsMobileDrawerOpen(false);
               }}
               showBackButton={false}
-              showScheduledDate={false}
-              className="flex relative inset-auto w-full lg:w-full xl:w-full 2xl:w-full h-full top-auto bottom-auto left-auto lg:left-auto xl:left-auto rounded-none border-0 shadow-none z-0"
+              showScheduledDate={true}
             />
           </div>
         </SheetContent>

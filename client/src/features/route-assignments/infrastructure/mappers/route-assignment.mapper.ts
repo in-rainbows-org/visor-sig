@@ -125,6 +125,15 @@ export const routeAssignmentMapper = {
   },
 
   toCreateAssignmentApiRequest(params: CreateAssignmentRequestParams) {
+    const hasValidCoverage =
+      typeof params.coverageCenterLat === "number" &&
+      Number.isFinite(params.coverageCenterLat) &&
+      typeof params.coverageCenterLng === "number" &&
+      Number.isFinite(params.coverageCenterLng) &&
+      typeof params.coverageRadiusMeters === "number" &&
+      Number.isFinite(params.coverageRadiusMeters) &&
+      params.coverageRadiusMeters > 0;
+
     return {
       technician_id: params.technicianId,
       assignment_type: params.assignmentType,
@@ -132,6 +141,13 @@ export const routeAssignmentMapper = {
       start_latitude: params.startLatitude,
       start_longitude: params.startLongitude,
       total_distance_km: params.totalDistanceKm,
+      ...(hasValidCoverage
+        ? {
+            coverage_center_lat: params.coverageCenterLat,
+            coverage_center_lng: params.coverageCenterLng,
+            coverage_radius_meters: params.coverageRadiusMeters,
+          }
+        : {}),
       stops: params.stops.map((s) => ({
         codigo_fijo_id: s.codigoFijoId,
         order_index: s.orderIndex,

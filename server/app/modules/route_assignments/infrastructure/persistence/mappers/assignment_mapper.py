@@ -24,6 +24,9 @@ class AssignmentMapper:
             started_at=model.started_at,
             completed_at=model.completed_at,
             is_active=model.deleted_date is None,
+            coverage_center_lat=model.coverage_center_lat,
+            coverage_center_lng=model.coverage_center_lng,
+            coverage_radius_meters=model.coverage_radius_meters,
         )
 
     @staticmethod
@@ -40,6 +43,9 @@ class AssignmentMapper:
             total_distance_km=entity.total_distance_km,
             started_at=entity.started_at,
             completed_at=entity.completed_at,
+            coverage_center_lat=entity.coverage_center_lat,
+            coverage_center_lng=entity.coverage_center_lng,
+            coverage_radius_meters=entity.coverage_radius_meters,
         )
         if not entity.is_active:
             model.deleted_date = datetime.now(timezone.utc)

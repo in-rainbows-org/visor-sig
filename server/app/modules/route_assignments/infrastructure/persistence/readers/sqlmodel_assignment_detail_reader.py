@@ -126,6 +126,9 @@ class SqlModelAssignmentDetailReader(AssignmentDetailReader):
             completed_stops=completed_stops,
             stops=tuple(stops),
             technician_id=str(assignment.technician_id),
+            coverage_center_lat=assignment.coverage_center_lat,
+            coverage_center_lng=assignment.coverage_center_lng,
+            coverage_radius_meters=assignment.coverage_radius_meters,
         )
 
     def _backfill_missing_geometries(

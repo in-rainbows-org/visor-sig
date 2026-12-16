@@ -51,6 +51,9 @@ class CreateAssignmentCommand:
     start_longitude: float
     total_distance_km: float
     stops: list[CreateAssignmentStopCommand]
+    coverage_center_lat: float | None = None
+    coverage_center_lng: float | None = None
+    coverage_radius_meters: float | None = None
 
 
 class CreateAssignmentUseCase:
@@ -69,6 +72,11 @@ class CreateAssignmentUseCase:
     def execute(self, command: CreateAssignmentCommand) -> Assignment:
         total_stops = len(command.stops)
         self._validate_stops_count(total_stops)
+        self._validate_coverage_area(
+            command.coverage_center_lat,
+            command.coverage_center_lng,
+            command.coverage_radius_meters,
+        )
         self._validate_technician(command.technician_id)
         self._validate_stop_sequence(command.stops, total_stops)
         validated_current_statuses = self._validate_and_get_water_statuses(command)
@@ -82,6 +90,9 @@ class CreateAssignmentUseCase:
             start_longitude=command.start_longitude,
             total_stops=total_stops,
             total_distance_km=command.total_distance_km,
+            coverage_center_lat=command.coverage_center_lat,
+            coverage_center_lng=command.coverage_center_lng,
+            coverage_radius_meters=command.coverage_radius_meters,
         )
         self.assignment_repo.save(assignment)
 
@@ -112,6 +123,37 @@ class CreateAssignmentUseCase:
             raise InvalidStopsCountException(
                 f"La cantidad de paradas de una asignación debe estar entre 1 y 10 (recibidas: {total_stops})."
             )
+
+    @staticmethod
+    def _validate_coverage_area(
+        coverage_center_lat: float | None,
+        coverage_center_lng: float | None,
+        coverage_radius_meters: float | None,
+    ) -> None:
+        values = (coverage_center_lat, coverage_center_lng, coverage_radius_meters)
+        provided_count = sum(v is not None for v in values)
+        if provided_count not in (0, 3):
+            raise ValidationException(
+                "Debe proporcionar los tres campos del área de cobertura "
+                "(coverage_center_lat, coverage_center_lng y coverage_radius_meters) "
+                "o ninguno."
+            )
+        if provided_count == 3:
+            assert coverage_center_lat is not None
+            assert coverage_center_lng is not None
+            assert coverage_radius_meters is not None
+            if not (-90.0 <= coverage_center_lat <= 90.0):
+                raise ValidationException(
+                    "La latitud del centro de cobertura debe estar entre -90 y 90."
+                )
+            if not (-180.0 <= coverage_center_lng <= 180.0):
+                raise ValidationException(
+                    "La longitud del centro de cobertura debe estar entre -180 y 180."
+                )
+            if coverage_radius_meters <= 0.0:
+                raise ValidationException(
+                    "El radio del área de cobertura debe ser mayor a 0 metros."
+                )
 
     def _validate_technician(self, technician_id: str) -> None:
         user = self.uow.session.get(BetterAuthUser, technician_id)

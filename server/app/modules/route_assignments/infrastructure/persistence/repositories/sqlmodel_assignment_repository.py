@@ -50,6 +50,9 @@ class SQLModelAssignmentRepository(AssignmentRepository):
         record.total_distance_km = assignment.total_distance_km
         record.started_at = assignment.started_at
         record.completed_at = assignment.completed_at
+        record.coverage_center_lat = assignment.coverage_center_lat
+        record.coverage_center_lng = assignment.coverage_center_lng
+        record.coverage_radius_meters = assignment.coverage_radius_meters
 
         if assignment.is_active:
             record.deleted_date = None

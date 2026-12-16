@@ -10,6 +10,7 @@ export type AssignmentDetailProgressProps = {
   className?: string;
   title?: string;
   titleClassName?: string;
+  compact?: boolean;
 };
 
 export function AssignmentDetailProgress({
@@ -19,6 +20,7 @@ export function AssignmentDetailProgress({
   className,
   title = "Progreso de la asignación",
   titleClassName,
+  compact = false,
 }: AssignmentDetailProgressProps) {
   // Se cuentan únicamente las paradas en estado COMPLETED o FAILED
   const effectiveCompleted = stops
@@ -37,7 +39,13 @@ export function AssignmentDetailProgress({
       : 0;
 
   return (
-    <div className={cn("pt-1.5 shrink-0 space-y-2", className)}>
+    <div
+      className={cn(
+        "shrink-0 transition-all duration-300",
+        compact ? "pt-0 space-y-1.5" : "pt-1.5 space-y-2",
+        className
+      )}
+    >
       {/* Fila de Título y Conteo */}
       <div className="flex items-center justify-between text-xs">
         <h5 className={cn("font-semibold text-slate-800 tracking-tight", titleClassName)}>
@@ -49,21 +57,36 @@ export function AssignmentDetailProgress({
       </div>
 
       {/* Barra de Progreso que crece de izquierda a derecha con porcentaje blanco centrado únicamente dentro del espacio verde */}
-      <div className="w-full h-7 sm:h-[30px] bg-slate-100 rounded-full overflow-hidden p-0.5 border-0 shadow-none relative flex items-center justify-start">
+      <div
+        className={cn(
+          "w-full bg-slate-100 rounded-full overflow-hidden p-0.5 border-0 shadow-none relative flex items-center justify-start transition-all duration-300",
+          compact ? "h-6" : "h-7 sm:h-[30px]"
+        )}
+      >
         {percentage === 0 && (
-          <span className="absolute inset-0 flex items-center justify-center text-slate-600 font-semibold text-xs sm:text-sm select-none tracking-tight">
+          <span
+            className={cn(
+              "absolute inset-0 flex items-center justify-center text-slate-600 font-semibold select-none tracking-tight",
+              compact ? "text-[11px]" : "text-xs sm:text-sm"
+            )}
+          >
             0%
           </span>
         )}
         <div
           className={cn(
             "h-full bg-emerald-500 rounded-full transition-all duration-500 ease-out flex items-center justify-center overflow-hidden z-10",
-            percentage > 0 ? "min-w-[42px]" : "w-0 min-w-0"
+            percentage > 0 ? "min-w-[40px]" : "w-0 min-w-0"
           )}
           style={{ width: `${percentage}%` }}
         >
           {percentage > 0 && (
-            <span className="text-white text-xs sm:text-sm font-semibold leading-none select-none tracking-tight px-1.5 whitespace-nowrap">
+            <span
+              className={cn(
+                "text-white font-semibold leading-none select-none tracking-tight px-1.5 whitespace-nowrap",
+                compact ? "text-[11px]" : "text-xs sm:text-sm"
+              )}
+            >
               {percentage}%
             </span>
           )}

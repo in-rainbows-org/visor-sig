@@ -464,3 +464,34 @@ def test_complete_stop_invalid_status_raises():
 
     with pytest.raises(InvalidStopStatusTransitionException):
         use_case.execute(command)
+
+
+def test_complete_stop_failed_persists_meter_reading_when_provided():
+    assignment_repo = MagicMock(spec=AssignmentRepository)
+    stop_repo = MagicMock(spec=AssignmentStopRepository)
+    uow = MagicMock(spec=UnitOfWork)
+    assignment = make_assignment()
+    stop = make_stop(assignment.id, order_index=1, status=StopStatus.ARRIVED)
+    assignment_repo.get_by_id.return_value = assignment
+    stop_repo.get_by_id.return_value = stop
+    stop_repo.list_by_assignment_id.return_value = [stop]
+
+    use_case = CompleteStopUseCase(assignment_repo, stop_repo, uow)
+    command = CompleteStopCommand(
+        assignment_id=assignment.id,
+        stop_id=stop.id,
+        technician_id="tech-123",
+        status="FAILED",
+        observation="Cliente no se encontraba en el domicilio",
+        meter_reading=" 058744 ",
+        evidence_photo_url="https://res.cloudinary.com/test/sig/failed.jpg",
+    )
+
+    result = use_case.execute(command)
+
+    assert result.status == StopStatus.FAILED
+    assert result.meter_reading == "058744"
+    assert result.observation == "Cliente no se encontraba en el domicilio"
+    assert result.evidence_photo_url == "https://res.cloudinary.com/test/sig/failed.jpg"
+    stop_repo.save.assert_called_once_with(stop)
+    uow.commit.assert_called_once()

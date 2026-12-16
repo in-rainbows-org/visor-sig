@@ -98,19 +98,19 @@ export function AssignmentDetailStopSheet({
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            key={isStartingPointSelected ? "start-point-sheet" : `stop-sheet-${stop?.id}`}
-            initial={{ y: 35, opacity: 0 }}
+            key="assignment-detail-stop-sheet"
+            initial={{ y: 28, opacity: 0 }}
             animate={{
               y: 0,
               opacity: 1,
-              transition: { duration: 0.25, ease: "easeOut" },
+              transition: { duration: 0.24, ease: [0.22, 1, 0.36, 1] },
             }}
             exit={{
-              y: 35,
+              y: 28,
               opacity: 0,
-              transition: { duration: 0.18, ease: "easeIn" },
+              transition: { duration: 0.18, ease: [0.4, 0, 1, 1] },
             }}
-            className="absolute bottom-20 left-4 right-4 lg:bottom-4 lg:left-[494px] xl:left-[540px] 2xl:left-[584px] lg:right-4 2xl:right-6 lg:w-auto lg:max-w-[calc(100vw-510px)] xl:max-w-[calc(100vw-556px)] 2xl:max-w-[min(1240px,calc(100vw-608px))] z-[1000] pointer-events-auto bg-white rounded-3xl p-4 lg:p-3.5 xl:p-4 2xl:p-5 border-0 shadow-xl select-none transition-all max-h-[85vh] overflow-y-auto xl:overflow-visible"
+            className="absolute bottom-20 left-4 right-4 lg:bottom-4 lg:left-[494px] xl:left-[540px] 2xl:left-[584px] lg:right-4 2xl:right-6 lg:w-auto lg:max-w-[calc(100vw-510px)] xl:max-w-[calc(100vw-556px)] 2xl:max-w-[min(1240px,calc(100vw-608px))] z-[1000] pointer-events-auto bg-white rounded-3xl p-4 lg:p-3.5 xl:p-4 2xl:p-5 border-0 shadow-xl select-none will-change-transform max-h-[85vh] overflow-y-auto xl:overflow-visible"
           >
             {isStartingPointSelected ? (
               /* Detalle horizontal de Punto de Partida */

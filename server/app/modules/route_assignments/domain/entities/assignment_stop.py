@@ -110,11 +110,14 @@ class AssignmentStop:
         now: datetime | None = None,
         observation: str | None = None,
         evidence_photo_url: str | None = None,
+        meter_reading: str | None = None,
     ) -> None:
         """Marca la visita a la parada como fallida o no ejecutada."""
         self.status = StopStatus.FAILED
         if now is not None:
             self.completed_at = now
+        if meter_reading is not None:
+            self.meter_reading = meter_reading
         if observation is not None:
             self.observation = observation
         if evidence_photo_url is not None:

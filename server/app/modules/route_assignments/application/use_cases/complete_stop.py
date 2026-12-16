@@ -145,7 +145,8 @@ class CompleteStopUseCase:
             stop.mark_failed(
                 now=now,
                 observation=command.observation.strip() if command.observation else None,
-                evidence_photo_url=photo_url,
+                evidence_photo_url=photo_url.strip() if photo_url else None,
+                meter_reading=command.meter_reading.strip() if command.meter_reading else None,
             )
         else:
             stop.mark_completed(

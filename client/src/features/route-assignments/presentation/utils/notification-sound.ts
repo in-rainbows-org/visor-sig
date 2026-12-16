@@ -1,7 +1,7 @@
 "use client";
 
 const LIVE_EVENT_SOUND_SRC = "/sounds/mixkit-doorbell-tone-2864.wav";
-const NOTIFICATION_VOLUME = 0.85;
+const NOTIFICATION_VOLUME = 0.35;
 
 let audioContext: AudioContext | null = null;
 let decodedBuffer: AudioBuffer | null = null;
